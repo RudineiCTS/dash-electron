@@ -12,6 +12,7 @@ import { exportarExcel } from '../lib/exportarExcel'
 import { formatCurrency } from '../lib/format'
 import { useApiResource } from '../lib/useApiResource'
 import { ExclusivasCarteira } from './ExclusivasCarteira'
+import { ExclusivasOportunidades } from './ExclusivasOportunidades'
 import { ExclusivasPedidosNaoFaturados } from './ExclusivasPedidosNaoFaturados'
 
 const PAGE_SIZE = 30
@@ -21,7 +22,7 @@ const campo = 'h-9 rounded-md border border-github-border bg-github-bg-card px-2
 
 /** "POSITIVAÇÃO BOTICÁRIO EXCLUSIVO" -> "BOTICÁRIO EXCLUSIVO" (só para exibir). */
 function nomeIndustria(nome: string | null) {
-  return (nome ?? 'Sem indústria').replace(/^POSITIVAÇÃO\s+/i, '')
+  return (nome ?? 'Sem indústria').replace(/^(POSITIVAÇÃO|EXCLUSIVA)\s+/i, '')
 }
 
 /** "NESTLE" -> "Nestle"; "J&J" e "P&G HPC" ficam como estão (siglas); "BOTICÁRIO EXCLUSIVO" -> "Boticário Exclusivo". */
@@ -57,7 +58,7 @@ export default function ExclusivasPage() {
   const [busca, setBusca] = useState('')
   const [limite, setLimite] = useState(PAGE_SIZE)
   const [aberto, setAberto] = useState<string | null>(null)
-  const [aba, setAba] = useState<'resultado' | 'carteira' | 'pedidos'>('resultado')
+  const [aba, setAba] = useState<'resultado' | 'carteira' | 'oportunidades' | 'pedidos'>('resultado')
 
   const resumo = useApiResource(
     (signal) => (pronto ? getExclusivasResumo(referencia, idPessoaFiltro, signal) : Promise.resolve([])),
@@ -161,6 +162,7 @@ export default function ExclusivasPage() {
             [
               { id: 'resultado', label: 'Resultado' },
               { id: 'carteira', label: 'Carteira' },
+              { id: 'oportunidades', label: 'Oportunidades' },
               { id: 'pedidos', label: 'Pedidos não faturados' },
             ] as const
           ).map((a) => (
@@ -184,6 +186,8 @@ export default function ExclusivasPage() {
         <ExclusivasPedidosNaoFaturados mes={mes} onMes={setMes} idPessoa={idPessoa} ehGestor={ehGestor} />
       ) : pronto && aba === 'carteira' ? (
         <ExclusivasCarteira mes={mes} onMes={setMes} idPessoaFiltro={idPessoaFiltro} ehGestor={ehGestor} />
+      ) : pronto && aba === 'oportunidades' ? (
+        <ExclusivasOportunidades idPessoaFiltro={idPessoaFiltro} />
       ) : (
         <>
       {!idPessoa && !ehGestor && (
@@ -265,12 +269,12 @@ export default function ExclusivasPage() {
             const nome = r.industria ?? ''
             const ativa = industria === nome
             return (
-              <li key={nome}>
+              <li key={nome} className="flex">
                 <button
                   type="button"
                   aria-pressed={ativa}
                   onClick={() => escolherIndustria(nome)}
-                  className={`w-full rounded-xl border p-3 text-left transition-colors ${
+                  className={`flex w-full flex-col rounded-xl border p-3 text-left transition-colors ${
                     ativa
                       ? 'border-github-btn-green bg-github-bg-hover'
                       : 'border-github-border bg-github-bg-card hover:bg-github-bg-hover'
@@ -281,7 +285,25 @@ export default function ExclusivasPage() {
                     {r.positivados.toLocaleString('pt-BR')}
                     <span className="ml-1 text-xs font-normal text-github-text-muted">positivados</span>
                   </p>
-                  <p className="mt-2 text-xs text-github-text-muted">
+                  {/* a linha aparece sempre (cinza quando é 0) para os cards ficarem do mesmo tamanho */}
+                  {(
+                    <p
+                      className={`mt-1.5 text-lg font-semibold leading-none ${r.aPositivar > 0 ? '' : 'text-github-text-muted'}`}
+                      title="Clientes com pedido digitado que ainda não foi faturado e que ainda não estão nos positivados"
+                    >
+                      {r.aPositivar.toLocaleString('pt-BR')}
+                      <span className="ml-1 text-xs font-normal text-github-text-muted">a positivar</span>
+                    </p>
+                  )}
+                  {/* prêmio pela faixa de premiação da indústria (positivados x valor da faixa); sem faixa de valor por cliente aparece "-" */}
+                  <p
+                    className={`mt-1.5 text-sm font-semibold leading-none ${r.valorPremio > 0 ? 'text-[#639922]' : 'text-github-text-muted'}`}
+                    title="Prêmio pela faixa de premiação: clientes positivados x valor da faixa em que a quantidade cai"
+                  >
+                    {r.valorPremio > 0 ? formatCurrency(r.valorPremio) : '-'}
+                    <span className="ml-1 text-xs font-normal text-github-text-muted">de prêmio{ehGestor || r.operadores < 2 ? '' : ' (sua parte)'}</span>
+                  </p>
+                  <p className="mt-auto pt-2 text-xs text-github-text-muted">
                     {formatCurrency(r.totalVenda)}
                     {ehGestor && <> · {r.operadores} {r.operadores === 1 ? 'operador' : 'operadores'}</>}
                   </p>

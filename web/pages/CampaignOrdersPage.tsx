@@ -7,11 +7,14 @@ import dayjs from 'dayjs'
 import { getCampaignSummaryDetailsById, getCampaignSummaryPerPeriod } from '@shared/services/campaign.teleseler'
 import { PERMITIR_TROCA_USUARIO, useUsuario } from '../auth/UsuarioContext'
 import { useGestor } from '../auth/useGestor'
+import { BotaoExportarExcel } from '../components/BotaoExportarExcel'
 import { PainelDesempenho } from '../components/PainelDesempenho'
+import { PedidosPendentesCard } from '../components/PedidosPendentesCard'
 import { Stat } from '../components/Stat'
 import { ValorOculto } from '../components/ValorOculto'
 import { EmptyState, ErrorState } from '../components/StateViews'
 import { montarDesempenho } from '../lib/desempenho'
+import { exportarExcel } from '../lib/exportarExcel'
 import { defaultCompetencia, formatCurrency, formatDetailMetric, formatPercent } from '../lib/format'
 import { agruparPedidos, getPedidosDaPessoa } from '../lib/pedidos'
 import { useApiResource } from '../lib/useApiResource'
@@ -21,8 +24,9 @@ const PAGE_SIZE = 50
 
 /**
  * "Meus pedidos": pedidos apurados do usuário logado na campanha.
- * Acima da tabela ficam os dados da campanha (nome, ID, realizado total, percentual total) e a
- * data da apuração; a tabela traz só as linhas dele.
+ * Acima da tabela: dados da campanha, o realizado e o percentual DO USUÁRIO (não os da campanha
+ * inteira) e a data da apuração. A tabela agrupa por pedido + cliente + origem, somando total e
+ * devolução; os produtos de cada pedido aparecem ao clicar nele.
  */
 export default function CampaignOrdersPage() {
   const { id } = useParams<{ id: string }>()
@@ -59,22 +63,54 @@ export default function CampaignOrdersPage() {
 
   const resumo = resumos.data?.find((s) => s.idCampaign === idCampaign)
   const meu = idAlvo ? ranking.data?.find((r) => r.idPersonSales === idAlvo) : undefined
+  // Em campanha de QUANTIDADE VENDIDA o total do pedido é quantidade (unidades), não dinheiro: sem o cifrão
+  const tipoCampanha = meu?.campaignTypeDescription ?? resumo?.campaignTypeDescription ?? ''
+  const valorDoPedido = (v: Parameters<typeof formatCurrency>[0]) =>
+    tipoCampanha === 'QUANTIDADE VENDIDA' && v != null ? Number(v).toLocaleString('pt-BR') : formatCurrency(v)
   const totalItens = pedidos.data?.orders.length ?? 0
   const dataApuracao = pedidos.data?.appraisalDate ? dayjs(pedidos.data.appraisalDate).format('DD/MM/YYYY HH:mm') : '—'
 
   const semDadosDoUsuario = ranking.loading ? 'Carregando…' : '—'
-  // O administrador escondeu o apurado desta campanha: realizado, percentual e valores dos pedidos não existem para este usuário
-  const apuradoOculto = !!(resumo?.assessedHidden || meu?.assessedHidden || pedidos.data?.assessedHidden)
+  // O administrador escondeu o apurado desta campanha: realizado, percentual e valores dos pedidos não existem para este usuário.
+  // O total da campanha (resumo) escondido é da equipe: o que vale aqui é a linha da pessoa e os pedidos dela, que a API já mascara.
+  const apuradoOculto = !!(meu?.assessedHidden || pedidos.data?.assessedHidden)
   // Sem meta individual não há percentual a mostrar (o ranking devolve 0,00%, que enganaria).
   const temPercentual = !!meu && (meu.individualTarget > 0 || meu.percentageAchieved > 0)
 
   // Painel "Meu desempenho": meta/prazo e posição, só com o que a tela já carregou
   // "de N" conta só quem tem ranking (> 0): o mesmo critério do selo nos cards da lista de campanhas
   const desempenho = montarDesempenho(resumo, meu, ranking.data?.filter((r) => r.ranking > 0).length ?? 0)
-  const carregandoPainel = !!idPessoa && (ranking.loading || resumos.loading)
+  const carregandoPainel = !!idAlvo && (ranking.loading || resumos.loading)
   // Sem meta e sem ranking (e sem carregar) não há painel: nem o contêiner entra, para não sobrar espaço vazio
   const temPainel = carregandoPainel || !!desempenho.meta || !!desempenho.posicao
   const painel = <PainelDesempenho desempenho={desempenho} carregando={carregandoPainel} />
+  // pedidos digitados, ainda não faturados, da campanha (só aparece quando há uma pessoa para consultar)
+  const pendentes = idAlvo ? (
+    <>
+      <PedidosPendentesCard idCampaign={idCampaign} competencia={competencia} idPessoa={idAlvo} />
+      <PedidosPendentesCard idCampaign={idCampaign} competencia={competencia} idPessoa={idAlvo} tipo="excluidos" />
+    </>
+  ) : null
+
+  /** Baixa os pedidos (um por linha de produto, com o pedido repetido), na ordem que está na tela. Oculto sai em branco. */
+  function baixarExcel() {
+    const quantidade = tipoCampanha === 'QUANTIDADE VENDIDA'
+    const tipoValor = quantidade ? 'numero' : 'moeda'
+    const linhas = ordenadas.flatMap((p) => p.itens.map((item) => ({ p, item })))
+    exportarExcel({
+      arquivo: `pedidos-campanha-${idCampaign}-${(meu?.operatorName ?? String(idAlvo ?? '')).replace(/\s+/g, '-')}-${competencia}`,
+      aba: 'Pedidos',
+      linhas,
+      colunas: [
+        { titulo: 'Pedido', tipo: 'numero', largura: 12, valor: ({ p }) => p.idOrder },
+        { titulo: 'Cód. cliente', tipo: 'numero', largura: 12, valor: ({ p }) => p.idClient },
+        { titulo: 'Origem', tipo: 'numero', largura: 8, valor: ({ p }) => p.origin },
+        { titulo: 'Cód. produto', tipo: 'numero', largura: 12, valor: ({ item }) => item.idProduct },
+        { titulo: 'Total', tipo: tipoValor, largura: 14, valor: ({ item }) => (apuradoOculto ? null : item.total) },
+        { titulo: 'Devolução', tipo: tipoValor, largura: 14, valor: ({ item }) => (apuradoOculto ? null : item.returnValue) },
+      ],
+    })
+  }
 
   function alternar(chave: string) {
     setAbertos((atual) => {
@@ -115,28 +151,28 @@ export default function CampaignOrdersPage() {
           </div>
           <dl className="grid grid-cols-2 gap-x-3 gap-y-2 sm:grid-cols-4">
             <Stat
-              label="Meu realizado"
+              label={deOutraPessoa ? 'Realizado' : 'Meu realizado'}
               value={
-              apuradoOculto ? (
-                <ValorOculto />
-              ) : meu ? (
-                formatDetailMetric(meu.campaignTypeDescription, meu.assessedValue)
-              ) : (
-                semDadosDoUsuario
-              )
-            }
+                apuradoOculto ? (
+                  <ValorOculto />
+                ) : meu ? (
+                  formatDetailMetric(meu.campaignTypeDescription, meu.assessedValue)
+                ) : (
+                  semDadosDoUsuario
+                )
+              }
             />
             <Stat
-              label="Meu percentual"
+              label={deOutraPessoa ? 'Percentual' : 'Meu percentual'}
               value={
-              apuradoOculto ? (
-                <ValorOculto />
-              ) : meu ? (
-                temPercentual ? formatPercent(meu.percentageAchieved) : 'Sem meta'
-              ) : (
-                semDadosDoUsuario
-              )
-            }
+                apuradoOculto ? (
+                  <ValorOculto />
+                ) : meu ? (
+                  temPercentual ? formatPercent(meu.percentageAchieved) : 'Sem meta'
+                ) : (
+                  semDadosDoUsuario
+                )
+              }
             />
             <Stat label="Data da apuração" value={dataApuracao} />
             <Stat
@@ -148,7 +184,12 @@ export default function CampaignOrdersPage() {
         </section>
 
         {/* Celular/tablet: entre o cartão e a tabela */}
-        {temPainel && <div className="w-full max-w-3xl xl:hidden">{painel}</div>}
+        {(temPainel || pendentes) && (
+          <div className="flex w-full max-w-3xl flex-col gap-3 xl:hidden">
+            {temPainel && painel}
+            {pendentes}
+          </div>
+        )}
 
         {!idAlvo && !carregandoGestor && (
           <EmptyState
@@ -170,13 +211,16 @@ export default function CampaignOrdersPage() {
             <EmptyState message="Nenhum pedido apurado para este usuário nesta campanha." />
           ) : (
             <section aria-label="Pedidos" className="flex flex-col gap-2">
-              <h2 className="text-base font-semibold">
-                Pedidos
-                <span className="ml-2 text-xs font-normal text-github-text-muted">
-                  {agrupados.length} {agrupados.length === 1 ? 'pedido' : 'pedidos'} · {totalItens}{' '}
-                  {totalItens === 1 ? 'item' : 'itens'} · toque no pedido para ver os produtos
-                </span>
-              </h2>
+              <div className="flex max-w-3xl flex-wrap items-center justify-between gap-2">
+                <h2 className="text-base font-semibold">
+                  Pedidos
+                  <span className="ml-2 text-xs font-normal text-github-text-muted">
+                    {agrupados.length} {agrupados.length === 1 ? 'pedido' : 'pedidos'} · {totalItens}{' '}
+                    {totalItens === 1 ? 'item' : 'itens'} · toque no pedido para ver os produtos
+                  </span>
+                </h2>
+                <BotaoExportarExcel total={totalItens} onClick={baixarExcel} />
+              </div>
 
               <div className="max-w-3xl overflow-x-auto rounded-xl border border-github-border bg-github-bg-card">
                 <table className="w-full text-left text-xs sm:text-sm">
@@ -215,14 +259,14 @@ export default function CampaignOrdersPage() {
                             <td className="whitespace-nowrap px-1 py-1.5 sm:px-2">{p.idClient ?? '—'}</td>
                             <td className="px-1 py-1.5 text-github-text-muted sm:px-2">{p.origin}</td>
                             <td className="whitespace-nowrap px-1 py-1.5 text-right font-semibold sm:px-2">
-                              {apuradoOculto ? <ValorOculto /> : formatCurrency(p.total)}
+                              {apuradoOculto ? <ValorOculto /> : valorDoPedido(p.total)}
                             </td>
                             <td
                               className={`whitespace-nowrap py-1.5 pl-1 pr-1.5 text-right sm:pl-2 sm:pr-3 ${
                                 p.returnValue > 0 ? 'text-other-redflag' : 'text-github-text-muted'
                               }`}
                             >
-                              {apuradoOculto ? <ValorOculto /> : formatCurrency(p.returnValue)}
+                              {apuradoOculto ? <ValorOculto /> : valorDoPedido(p.returnValue)}
                             </td>
                           </tr>
 
@@ -245,14 +289,14 @@ export default function CampaignOrdersPage() {
                                       <tr key={`${item.idProduct}-${i}`} className="border-t border-github-border/60">
                                         <td className="whitespace-nowrap py-1">{item.idProduct}</td>
                                         <td className="whitespace-nowrap px-1 py-1 text-right font-semibold">
-                                          {apuradoOculto ? <ValorOculto /> : formatCurrency(item.total)}
+                                          {apuradoOculto ? <ValorOculto /> : valorDoPedido(item.total)}
                                         </td>
                                         <td
                                           className={`whitespace-nowrap py-1 pl-1 text-right ${
                                             (item.returnValue ?? 0) > 0 ? 'text-other-redflag' : 'text-github-text-muted'
                                           }`}
                                         >
-                                          {apuradoOculto ? <ValorOculto /> : formatCurrency(item.returnValue)}
+                                          {apuradoOculto ? <ValorOculto /> : valorDoPedido(item.returnValue)}
                                         </td>
                                       </tr>
                                     ))}
@@ -282,8 +326,11 @@ export default function CampaignOrdersPage() {
       </div>
 
       {/* Desktop largo: coluna fixa à direita, ao lado da tabela */}
-      {temPainel && (
-        <aside className="hidden xl:sticky xl:top-[4.5rem] xl:block xl:w-80 xl:shrink-0">{painel}</aside>
+      {(temPainel || pendentes) && (
+        <aside className="hidden xl:sticky xl:top-[4.5rem] xl:flex xl:w-80 xl:shrink-0 xl:flex-col xl:gap-3">
+          {temPainel && painel}
+          {pendentes}
+        </aside>
       )}
     </div>
   )

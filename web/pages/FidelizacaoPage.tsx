@@ -5,11 +5,14 @@ import dayjs from 'dayjs'
 import { ArrowLeft, ChevronRight } from 'lucide-react'
 import { PERMITIR_TROCA_USUARIO, useUsuario } from '../auth/UsuarioContext'
 import { useGestor } from '../auth/useGestor'
+import { BotaoExportarExcel } from '../components/BotaoExportarExcel'
 import { ProgressBar } from '../components/ProgressBar'
 import { EmptyState, ErrorState } from '../components/StateViews'
 import { FidelizacaoCarteira } from './FidelizacaoCarteira'
 import { FidelizacaoDetalhe } from './FidelizacaoDetalhe'
-import { getFidelizacaoPeriodos, getFidelizacaoResultado, type FidelizacaoLinha } from '../lib/fidelizacao'
+import { PedidosNaoFaturados } from '../components/PedidosNaoFaturados'
+import { getFidelizacaoFaixas, getFidelizacaoPeriodos, getFidelizacaoResultado, type FidelizacaoFaixa, type FidelizacaoLinha } from '../lib/fidelizacao'
+import { exportarExcel } from '../lib/exportarExcel'
 import { formatCurrency } from '../lib/format'
 import { useApiResource } from '../lib/useApiResource'
 
@@ -25,6 +28,8 @@ function statusDe(percent: number, comMeta: boolean) {
 
 /** KPI sem meta (ex.: Hits): não há o que cobrar, então o card já aparece verde. */
 const VERDE = { faixa: 'border-l-[#3B6D11]', barra: 'bg-[#3B6D11]', texto: 'text-[#3B6D11]' }
+
+const nomeDoKpiLinha = (l: FidelizacaoLinha) => l.nomeKpi?.trim() || l.descricaoKpi?.trim() || l.codigoKpi || 'KPI'
 
 const numero = (n: number) => n.toLocaleString('pt-BR', { maximumFractionDigits: 2 })
 /** Percentual sempre com duas casas (69,00%, 57,70%, 111,51%), para os cards ficarem iguais. */
@@ -63,7 +68,22 @@ function resumirPessoas(linhas: FidelizacaoLinha[]): PessoaResumo[] {
     .sort((a, b) => a.pessoa.localeCompare(b.pessoa, 'pt-BR'))
 }
 
-function CardKpi({ l, ativo, onAbrir }: { l: FidelizacaoLinha; ativo: boolean; onAbrir: (l: FidelizacaoLinha) => void }) {
+/**
+ * Quanto falta para a próxima faixa de premiação. As faixas são em % da meta: o que falta é (meta x início da próxima faixa)
+ * menos o realizado. KPI de cobertura conta clientes (arredonda para cima); o de valor, reais. null = KPI sem faixas ou sem meta.
+ */
+function proximaFaixa(l: FidelizacaoLinha, faixas: FidelizacaoFaixa[] | undefined) {
+  if (!faixas?.length || l.valorMeta <= 0) return null
+  const proxima = [...faixas].sort((a, b) => a.valorInicio - b.valorInicio).find((f) => f.valorInicio > l.realizado)
+  if (!proxima) return { maxima: true as const }
+  const alvo = (l.valorMeta * proxima.valorInicio) / 100
+  const clientes = l.tipoDetalhe === 'cobertura'
+  const falta = clientes ? Math.ceil(alvo - l.valorApurado - 1e-9) : Math.round((alvo - l.valorApurado) * 100) / 100
+  return { maxima: false as const, falta: Math.max(falta, clientes ? 1 : 0.01), clientes, inicio: proxima.valorInicio, premio: proxima.valorPremio }
+}
+
+function CardKpi({ l, ativo, onAbrir, faixas }: { l: FidelizacaoLinha; ativo: boolean; onAbrir: (l: FidelizacaoLinha) => void; faixas?: FidelizacaoFaixa[] }) {
+  const prox = proximaFaixa(l, faixas)
   const comMeta = l.valorMeta > 0
   const st = comMeta ? statusDe(l.realizado, true) : VERDE
   const casas = [l.valorMeta, l.valorApurado].some((v) => !Number.isInteger(v)) ? 2 : 0
@@ -98,6 +118,22 @@ function CardKpi({ l, ativo, onAbrir }: { l: FidelizacaoLinha; ativo: boolean; o
       <p className="mt-2 text-xs text-github-text-muted">
         Prêmio: <strong className={`font-semibold ${l.valorPremio > 0 ? 'text-[#3B6D11]' : 'text-github-text'}`}>{formatCurrency(l.valorPremio)}</strong>
       </p>
+      {prox && (
+        <p className="mt-1 text-xs text-github-text-muted">
+          {prox.maxima ? (
+            <strong className="font-semibold text-[#3B6D11]">Faixa máxima de premiação atingida</strong>
+          ) : (
+            <>
+              Faltam{' '}
+              <strong className="font-semibold text-github-text">
+                {prox.clientes ? `${prox.falta.toLocaleString('pt-BR')} ${prox.falta === 1 ? 'cliente' : 'clientes'}` : formatCurrency(prox.falta)}
+              </strong>{' '}
+              para a próxima faixa ({numero(prox.inicio)}% da meta): prêmio de{' '}
+              <strong className="font-semibold text-[#3B6D11]">{formatCurrency(prox.premio)}</strong>
+            </>
+          )}
+        </p>
+      )}
       {l.idMeta != null && l.idKpi != null && l.tipoDetalhe != null && (
         <button
           type="button"
@@ -131,7 +167,15 @@ export default function FidelizacaoPage() {
   /** KPI aberto (clientes). */
   const [kpiAberto, setKpiAberto] = useState<FidelizacaoLinha | null>(null)
   /** Dentro da pessoa: os KPIs ou a carteira dela. */
-  const [visao, setVisao] = useState<'kpis' | 'carteira'>('kpis')
+  const [visao, setVisao] = useState<'kpis' | 'carteira' | 'naofaturados'>('kpis')
+
+  // faixas de premiação dos KPIs do cenário do período escolhido (para mostrar quanto falta para a próxima)
+  const faixas = useApiResource((signal) => (idPeriodo != null ? getFidelizacaoFaixas(idPeriodo, signal) : Promise.resolve([])), [idPeriodo])
+  const faixasPorKpi = useMemo(() => {
+    const mapa = new Map<number, FidelizacaoFaixa[]>()
+    for (const f of faixas.data ?? []) mapa.set(f.idKpi, [...(mapa.get(f.idKpi) ?? []), f])
+    return mapa
+  }, [faixas.data])
 
   /** Período de hoje; se nenhum contém hoje, o mais recente. */
   useEffect(() => {
@@ -155,6 +199,26 @@ export default function FidelizacaoPage() {
     media: (p) => p.mediaRealizado,
     premio: (p) => p.premio,
   })
+  /** Baixa os KPIs do período: uma linha por pessoa e KPI (o time todo para o gestor, ou só os da pessoa). */
+  function baixarExcel() {
+    const periodo = periodoAtual ? `${dayjs(periodoAtual.dataInicio).format('YYYY-MM')}` : String(idPeriodo ?? '')
+    exportarExcel({
+      arquivo: `fidelizacao-resultado-${periodo}`,
+      aba: 'KPIs',
+      linhas,
+      colunas: [
+        { titulo: 'Pessoa', largura: 34, valor: (l) => l.pessoa },
+        { titulo: 'Tipo', largura: 20, valor: (l) => l.tipoPessoa },
+        { titulo: 'KPI', largura: 44, valor: (l) => nomeDoKpiLinha(l) },
+        { titulo: 'Meta', tipo: 'moeda', largura: 16, valor: (l) => (l.valorMeta > 0 ? l.valorMeta : null) },
+        { titulo: 'Apurado', tipo: 'moeda', largura: 16, valor: (l) => l.valorApurado },
+        { titulo: 'Realizado (%)', tipo: 'moeda', largura: 14, valor: (l) => (l.valorMeta > 0 ? l.realizado : null) },
+        { titulo: 'Prêmio', tipo: 'moeda', largura: 14, valor: (l) => l.valorPremio },
+        { titulo: 'Calculado em', largura: 18, valor: (l) => (l.dataCalculo ? dayjs(l.dataCalculo).format('DD/MM/YYYY HH:mm') : null) },
+      ],
+    })
+  }
+
   /** Somatório do time (linha de total da tabela). */
   const totalTime = useMemo(() => {
     const comMeta = linhas.filter((l) => l.valorMeta > 0)
@@ -213,6 +277,12 @@ export default function FidelizacaoPage() {
             ))}
           </select>
         </label>
+      )}
+
+      {pronto && linhas.length > 0 && visao === 'kpis' && (
+        <div className="flex justify-end">
+          <BotaoExportarExcel total={linhas.length} onClick={baixarExcel} />
+        </div>
       )}
 
       {periodos.error ? (
@@ -313,6 +383,7 @@ export default function FidelizacaoPage() {
               [
                 { id: 'kpis', label: 'KPIs' },
                 { id: 'carteira', label: 'Carteira' },
+                { id: 'naofaturados', label: 'Pedidos não faturados' },
               ] as const
             ).map((t) => (
               <button
@@ -327,7 +398,14 @@ export default function FidelizacaoPage() {
               </button>
             ))}
           </div>
-          {visao === 'carteira' && pessoaAberta != null && idPeriodo != null ? (
+          {visao === 'naofaturados' && pessoaAberta != null && periodoAtual ? (
+            <PedidosNaoFaturados
+              idPessoa={pessoaAberta}
+              mes={dayjs(periodoAtual.dataInicio).format('YYYY-MM')}
+              nomePessoa={dadosPessoa?.pessoa ?? usuario?.operatorName ?? 'pessoa'}
+              somenteCarteira
+            />
+          ) : visao === 'carteira' && pessoaAberta != null && idPeriodo != null ? (
             <FidelizacaoCarteira idPeriodo={idPeriodo} idPessoa={pessoaAberta} nomePessoa={dadosPessoa?.pessoa ?? usuario?.operatorName ?? 'pessoa'} />
           ) : kpis.length === 0 ? (
             <EmptyState message="Nenhum KPI calculado para esta pessoa no período." />
@@ -337,6 +415,7 @@ export default function FidelizacaoPage() {
                 <CardKpi
                   key={`${l.idPessoa}-${l.idKpi}`}
                   l={l}
+                  faixas={l.idKpi != null ? faixasPorKpi.get(l.idKpi) : undefined}
                   ativo={kpiAberto?.idKpi === l.idKpi && kpiAberto?.idMeta === l.idMeta}
                   onAbrir={(x) => setKpiAberto((atual) => (atual?.idKpi === x.idKpi && atual?.idMeta === x.idMeta ? null : x))}
                 />

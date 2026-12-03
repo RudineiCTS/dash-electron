@@ -3,6 +3,8 @@ import dayjs from 'dayjs'
 import { ChevronDown, ChevronRight, Download, Search } from 'lucide-react'
 import { PedidosDoClienteExclusiva } from '../components/PedidosDoClienteExclusiva'
 import { EmptyState, ErrorState } from '../components/StateViews'
+import { ThOrdenavel } from '../components/ThOrdenavel'
+import type { Ordenacao } from '../lib/ordenar'
 import { getCarteiraClientes, getCarteiraResumo, type CarteiraCliente, type SituacaoCarteira } from '../lib/exclusivas'
 import { exportarExcel } from '../lib/exportarExcel'
 import { formatCurrency } from '../lib/format'
@@ -16,11 +18,12 @@ const SITUACOES: { id: SituacaoCarteira; label: string }[] = [
   { id: 'todos', label: 'Todos' },
   { id: 'positivados', label: 'Positivados' },
   { id: 'pendentes', label: 'Não positivados' },
+  { id: 'fora', label: 'Fora da positivação (lista de exclusão)' },
 ]
 
 /** "POSITIVAÇÃO BOTICÁRIO EXCLUSIVO" -> "BOTICÁRIO EXCLUSIVO" (só para exibir). */
 function nomeIndustria(nome: string | null) {
-  return (nome ?? 'Sem indústria').replace(/^POSITIVAÇÃO\s+/i, '')
+  return (nome ?? 'Sem indústria').replace(/^(POSITIVAÇÃO|EXCLUSIVA)\s+/i, '')
 }
 
 function data(valor: string | null) {
@@ -56,6 +59,8 @@ export function ExclusivasCarteira({ mes, onMes, idPessoaFiltro, ehGestor }: Exc
   const [buscaAplicada, setBuscaAplicada] = useState('')
   const [pagina, setPagina] = useState(1)
   const [aberto, setAberto] = useState<number | null>(null)
+  /** Coluna ordenada (a lista é paginada no servidor, então a ordenação também é feita lá). */
+  const [ord, setOrd] = useState<Ordenacao | null>(null)
   const [exportando, setExportando] = useState<string | null>(null)
   const [erroExcel, setErroExcel] = useState<string | null>(null)
 
@@ -77,12 +82,40 @@ export function ExclusivasCarteira({ mes, onMes, idPessoaFiltro, ehGestor }: Exc
     (signal) =>
       industriaAtiva
         ? getCarteiraClientes(
-            { referencia, industria: industriaAtiva, situacao, busca: buscaAplicada, pagina, tamanho: TAMANHO, idPessoaTelevendas: idPessoaFiltro },
+            {
+              referencia,
+              industria: industriaAtiva,
+              situacao,
+              busca: buscaAplicada,
+              pagina,
+              tamanho: TAMANHO,
+              idPessoaTelevendas: idPessoaFiltro,
+              ordenar: ord?.chave,
+              direcao: ord?.direcao,
+            },
             signal,
           )
         : Promise.resolve(null),
-    [referencia, industriaAtiva, situacao, buscaAplicada, pagina, idPessoaFiltro],
+    [referencia, industriaAtiva, situacao, buscaAplicada, pagina, idPessoaFiltro, ord],
   )
+
+  /** Primeiro clique: texto de A a Z e números do maior para o menor; segundo inverte; terceiro volta à ordem padrão. */
+  function alternarOrdem(chave: string) {
+    const inicial: Ordenacao['direcao'] = chave === 'cliente' || chave === 'operador' ? 'asc' : 'desc'
+    setOrd((atual) => {
+      if (!atual || atual.chave !== chave) return { chave, direcao: inicial }
+      return atual.direcao === inicial ? { chave, direcao: inicial === 'asc' ? 'desc' : 'asc' } : null
+    })
+    setPagina(1)
+    setAberto(null)
+  }
+
+  // indústria sem carteira (só lista de exclusão, flag N): abre direto em "Fora da positivação"
+  const resumoAtivo = resumo.data?.find((x) => (x.industria ?? '') === industriaAtiva)
+  const semCarteira = !!resumoAtivo && resumoAtivo.carteira === 0 && resumoAtivo.foraDaPositivacao > 0
+  useEffect(() => {
+    if (semCarteira) setSituacao((s) => (s === 'pendentes' || s === 'positivados' ? 'fora' : s))
+  }, [semCarteira])
 
   function escolherIndustria(nome: string) {
     setIndustria((atual) => (atual === nome ? '' : nome))
@@ -123,11 +156,12 @@ export function ExclusivasCarteira({ mes, onMes, idPessoaFiltro, ehGestor }: Exc
         colunas: [
           { titulo: 'Código', tipo: 'numero', largura: 10, valor: (c) => c.idPessoaCliente },
           { titulo: 'Cliente', largura: 40, valor: (c) => c.nomeCliente },
-          { titulo: 'Situação', largura: 14, valor: (c) => (c.positivou ? 'Positivado' : 'Não positivado') },
+          { titulo: 'Situação', largura: 14, valor: (c) => (c.foraDaPositivacao ? 'Fora da positivação' : c.positivou ? 'Positivado' : 'Não positivado') },
           ...(ehGestor ? [{ titulo: 'Operador', largura: 32, valor: (c: (typeof todos)[number]) => c.digitador }] : []),
           { titulo: 'Pedidos', tipo: 'numero', largura: 9, valor: (c) => c.pedidos },
           { titulo: 'Venda líquida', tipo: 'moeda', largura: 14, valor: (c) => c.totalVenda },
           { titulo: '1ª compra', largura: 12, valor: (c) => (c.primeiraCompra ? dayjs(c.primeiraCompra).format('DD/MM/YYYY') : '') },
+          { titulo: 'Vendas 3 meses', tipo: 'moeda', largura: 16, valor: (c) => c.vendas3Meses },
         ],
       })
     } catch {
@@ -170,7 +204,7 @@ export function ExclusivasCarteira({ mes, onMes, idPessoaFiltro, ehGestor }: Exc
                   setAberto(null)
                 }}
               >
-                {SITUACOES.map((x) => (
+                {SITUACOES.filter((x) => x.id !== 'fora' || (resumoAtivo?.foraDaPositivacao ?? 0) > 0).map((x) => (
                   <option key={x.id} value={x.id}>
                     {x.label}
                   </option>
@@ -206,12 +240,12 @@ export function ExclusivasCarteira({ mes, onMes, idPessoaFiltro, ehGestor }: Exc
             const ativa = industriaAtiva === nome
             const pct = r.carteira > 0 ? Math.min(100, (r.positivados / r.carteira) * 100) : 0
             return (
-              <li key={nome}>
+              <li key={nome} className="flex">
                 <button
                   type="button"
                   aria-pressed={ativa}
                   onClick={() => escolherIndustria(nome)}
-                  className={`w-full rounded-xl border p-3 text-left transition-colors ${
+                  className={`flex w-full flex-col rounded-xl border p-3 text-left transition-colors ${
                     ativa
                       ? 'border-github-btn-green bg-github-bg-hover'
                       : 'border-github-border bg-github-bg-card hover:bg-github-bg-hover'
@@ -219,16 +253,38 @@ export function ExclusivasCarteira({ mes, onMes, idPessoaFiltro, ehGestor }: Exc
                 >
                   <p className="truncate text-xs font-medium uppercase tracking-wide text-github-text-muted">{nomeIndustria(r.industria)}</p>
                   <p className="mt-1 text-2xl font-semibold leading-none">
-                    {r.positivados.toLocaleString('pt-BR')}
-                    <span className="ml-1 text-xs font-normal text-github-text-muted">
-                      de {r.carteira.toLocaleString('pt-BR')} ({percentual(r.positivados, r.carteira)})
-                    </span>
+                    {r.carteira === 0 && r.foraDaPositivacao > 0 ? (
+                      <>
+                        Sem carteira
+                      </>
+                    ) : (
+                      <>
+                        {r.positivados.toLocaleString('pt-BR')}
+                        <span className="ml-1 text-xs font-normal text-github-text-muted">
+                          de {r.carteira.toLocaleString('pt-BR')} ({percentual(r.positivados, r.carteira)})
+                        </span>
+                      </>
+                    )}
                   </p>
                   <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-github-bg-hover" aria-hidden>
                     <div className="h-full rounded-full bg-[#639922]" style={{ width: `${Math.max(pct, pct > 0 ? 2 : 0)}%` }} />
                   </div>
-                  <p className="mt-2 text-xs text-github-text-muted">
-                    <strong className="font-semibold text-github-text">{r.pendentes.toLocaleString('pt-BR')}</strong> não positivados
+                  <p className="mt-auto pt-2 text-xs text-github-text-muted">
+                    {r.carteira === 0 && r.foraDaPositivacao > 0 ? (
+                      <>
+                        <strong className="font-semibold text-github-text">{r.foraDaPositivacao.toLocaleString('pt-BR')}</strong> na lista de exclusão. Veja a aba Oportunidades.
+                      </>
+                    ) : (
+                      <>
+                        <strong className="font-semibold text-github-text">{r.pendentes.toLocaleString('pt-BR')}</strong> não positivados
+                        {r.foraDaPositivacao > 0 && (
+                          <>
+                            {' '}
+                            · <strong className="font-semibold text-github-text">{r.foraDaPositivacao.toLocaleString('pt-BR')}</strong> fora da positivação
+                          </>
+                        )}
+                      </>
+                    )}
                   </p>
                 </button>
               </li>
@@ -266,10 +322,26 @@ export function ExclusivasCarteira({ mes, onMes, idPessoaFiltro, ehGestor }: Exc
               const r = resumo.data?.find((x) => (x.industria ?? '') === industriaAtiva)
               return r ? (
                 <p className="text-sm text-github-text-muted">
-                  <strong className="font-semibold text-github-text">{r.carteira.toLocaleString('pt-BR')}</strong> clientes na carteira de{' '}
-                  {nomeIndustria(industriaAtiva)} ·{' '}
-                  <strong className="font-semibold text-github-text">{r.positivados.toLocaleString('pt-BR')}</strong> positivados ·{' '}
-                  <strong className="font-semibold text-github-text">{r.pendentes.toLocaleString('pt-BR')}</strong> não positivados
+                  {r.carteira === 0 && r.foraDaPositivacao > 0 ? (
+                    <>
+                      {nomeIndustria(industriaAtiva)} não tem carteira: a lista abaixo tem os{' '}
+                      <strong className="font-semibold text-github-text">{r.foraDaPositivacao.toLocaleString('pt-BR')}</strong> clientes que ficam fora da positivação (lista de exclusão).
+                      Para vender, use a aba Oportunidades.
+                    </>
+                  ) : (
+                    <>
+                      <strong className="font-semibold text-github-text">{r.carteira.toLocaleString('pt-BR')}</strong> clientes na carteira de{' '}
+                      {nomeIndustria(industriaAtiva)} ·{' '}
+                      <strong className="font-semibold text-github-text">{r.positivados.toLocaleString('pt-BR')}</strong> positivados ·{' '}
+                      <strong className="font-semibold text-github-text">{r.pendentes.toLocaleString('pt-BR')}</strong> não positivados
+                      {r.foraDaPositivacao > 0 && (
+                        <>
+                          {' '}
+                          · <strong className="font-semibold text-github-text">{r.foraDaPositivacao.toLocaleString('pt-BR')}</strong> fora da positivação (lista de exclusão)
+                        </>
+                      )}
+                    </>
+                  )}
                 </p>
               ) : null
             })()}
@@ -277,12 +349,13 @@ export function ExclusivasCarteira({ mes, onMes, idPessoaFiltro, ehGestor }: Exc
               <table className="w-full text-left text-sm">
                 <thead className="bg-github-bg-hover text-[10px] uppercase tracking-wide text-github-text-muted">
                   <tr>
-                    <th className="py-2 pl-3 font-medium">Cliente</th>
-                    <th className="px-2 py-2 font-medium">Situação</th>
-                    {ehGestor && <th className="px-2 py-2 font-medium">Operador</th>}
-                    <th className="px-2 py-2 text-right font-medium">Pedidos</th>
-                    <th className="px-2 py-2 text-right font-medium">Venda líquida</th>
-                    <th className="hidden py-2 pl-2 pr-3 font-medium md:table-cell">1ª compra</th>
+                    <ThOrdenavel rotulo="Cliente" chave="cliente" ord={ord} onAlternar={alternarOrdem} className="py-2 pl-3 font-medium" />
+                    <ThOrdenavel rotulo="Situação" chave="situacao" ord={ord} onAlternar={alternarOrdem} className="px-2 py-2 font-medium" />
+                    {ehGestor && <ThOrdenavel rotulo="Operador" chave="operador" ord={ord} onAlternar={alternarOrdem} className="px-2 py-2 font-medium" />}
+                    <ThOrdenavel rotulo="Pedidos" chave="pedidos" ord={ord} onAlternar={alternarOrdem} direita className="px-2 py-2 text-right font-medium" />
+                    <ThOrdenavel rotulo="Venda líquida" chave="venda" ord={ord} onAlternar={alternarOrdem} direita className="px-2 py-2 text-right font-medium" />
+                    <ThOrdenavel rotulo="1ª compra" chave="primeira" ord={ord} onAlternar={alternarOrdem} className="hidden px-2 py-2 font-medium md:table-cell" />
+                    <ThOrdenavel rotulo="Vendas 3 meses" chave="vendas3m" ord={ord} onAlternar={alternarOrdem} direita className="whitespace-nowrap py-2 pl-2 pr-3 text-right font-medium" />
                   </tr>
                 </thead>
                 <tbody>
@@ -314,7 +387,7 @@ export function ExclusivasCarteira({ mes, onMes, idPessoaFiltro, ehGestor }: Exc
                                 c.positivou ? 'bg-[#639922]/15 text-[#639922]' : 'bg-github-bg-hover text-github-text-muted'
                               }`}
                             >
-                              {c.positivou ? 'Positivado' : 'Não positivado'}
+                              {c.foraDaPositivacao ? 'Fora da positivação' : c.positivou ? 'Positivado' : 'Não positivado'}
                             </span>
                           </td>
                           {ehGestor && <td className="max-w-[12rem] truncate px-2 py-1.5">{c.digitador ?? '-'}</td>}
@@ -322,11 +395,12 @@ export function ExclusivasCarteira({ mes, onMes, idPessoaFiltro, ehGestor }: Exc
                           <td className="whitespace-nowrap px-2 py-1.5 text-right font-semibold">
                             {temPedidos ? formatCurrency(c.totalVenda) : '-'}
                           </td>
-                          <td className="hidden whitespace-nowrap py-1.5 pl-2 pr-3 md:table-cell">{data(c.primeiraCompra)}</td>
+                          <td className="hidden whitespace-nowrap px-2 py-1.5 md:table-cell">{data(c.primeiraCompra)}</td>
+                          <td className="whitespace-nowrap py-1.5 pl-2 pr-3 text-right font-semibold">{formatCurrency(c.vendas3Meses)}</td>
                         </tr>
                         {aberta && (
                           <tr className="border-t border-github-border bg-github-bg-hover/40">
-                            <td colSpan={ehGestor ? 6 : 5} className="px-3 py-2">
+                            <td colSpan={ehGestor ? 7 : 6} className="px-3 py-2">
                               <PedidosDoClienteExclusiva
                                 referencia={referencia}
                                 idPessoaCliente={c.idPessoaCliente}
