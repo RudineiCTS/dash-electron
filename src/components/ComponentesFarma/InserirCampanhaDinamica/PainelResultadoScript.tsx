@@ -6,7 +6,7 @@ import {
   RetornoScript,
   TIPO_PESSOA_ROTULO,
 } from "../../../interfaces/CampanhaFarmaResultado";
-import { AbaResultado } from "../../../hook/useInserirCampanhaDinamica";
+import { AbaResultado, ConsolidacaoAplicada } from "../../../hook/useInserirCampanhaDinamica";
 import { calcularTotaisRetorno } from "../../../utils/gerarInsertResultadoCampanha";
 import { downloadBlob } from "../../../utils/downloadFile";
 import { useConferenciaCampanha } from "../../../hook/useConferenciaCampanha";
@@ -29,6 +29,10 @@ interface PainelResultadoScriptProps {
   inserindo: boolean;
   onGerarInsert: () => void;
   onInserir: () => void;
+  /** Cálculo da supervisão já aplicado ao retorno mostrado (null = o retorno está como veio do script). */
+  consolidacao: ConsolidacaoAplicada | null;
+  onCalcularSupervisao: () => void;
+  onDesfazerConsolidacao: () => void;
 }
 
 function Indicador({ rotulo, valor }: { rotulo: string; valor: string }) {
@@ -185,6 +189,9 @@ export function PainelResultadoScript({
   inserindo,
   onGerarInsert,
   onInserir,
+  consolidacao,
+  onCalcularSupervisao,
+  onDesfazerConsolidacao,
 }: PainelResultadoScriptProps) {
   const totais = useMemo(() => (retorno ? calcularTotaisRetorno(retorno.linhas) : null), [retorno]);
   // fica aqui (e não dentro da aba) para a planilha enviada sobreviver à troca de aba
@@ -218,6 +225,13 @@ export function PainelResultadoScript({
 
         <div className="flex items-center gap-3 py-3">
           <Button
+            label={consolidacao ? "Recalcular supervisão" : "Calcular supervisão"}
+            variant="secundario"
+            onClick={onCalcularSupervisao}
+            disabled={!retorno || inserido}
+            title="Soma a equipe de cada supervisor e os supervisores e Grandes Contas de cada gerente"
+          />
+          <Button
             label="Gerar script INSERT"
             variant="secundario"
             onClick={onGerarInsert}
@@ -249,9 +263,36 @@ export function PainelResultadoScript({
         ) : aba === "retorno" ? (
           <>
             <p className="text-xs text-other-muted">
-              Executado em {dayjs(retorno.executadoEm).format("DD/MM/YYYY, HH:mm:ss")}. Supervisores e gerentes já
-              consolidados.
+              Executado em {dayjs(retorno.executadoEm).format("DD/MM/YYYY, HH:mm:ss")}.{" "}
+              {consolidacao
+                ? "Valores de supervisores e gerentes calculados abaixo (o retorno original do script não foi alterado)."
+                : "Supervisores e gerentes como vieram do script."}
             </p>
+            {consolidacao && (
+              <div className="flex flex-col gap-2 rounded-lg border border-[#32307B]/30 bg-[#32307B]/5 px-4 py-3 text-sm text-other-text">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span>
+                    <strong>Supervisão calculada</strong> ({consolidacao.modo === "somar" ? "somando ao valor atual" : "sobrescrevendo o valor atual"}
+                    ): {consolidacao.supervisoresCalculados}{" "}
+                    {consolidacao.supervisoresCalculados === 1 ? "supervisor" : "supervisores"} e {consolidacao.gerentesCalculados}{" "}
+                    {consolidacao.gerentesCalculados === 1 ? "gerente" : "gerentes"}.
+                  </span>
+                  <button
+                    type="button"
+                    onClick={onDesfazerConsolidacao}
+                    disabled={inserido}
+                    className="text-xs font-semibold text-[#32307B] hover:underline disabled:opacity-50 cursor-pointer"
+                  >
+                    Desfazer e voltar ao retorno original
+                  </button>
+                </div>
+                {consolidacao.avisos.map((a) => (
+                  <p key={a} className="text-xs text-other-orange">
+                    {a}
+                  </p>
+                ))}
+              </div>
+            )}
             {totais && (
               <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
                 <Indicador rotulo="Linhas" valor={String(totais.linhas)} />

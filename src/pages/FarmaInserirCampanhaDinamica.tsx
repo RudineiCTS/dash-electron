@@ -8,6 +8,7 @@ import { ListaScriptsSalvos } from "../components/ComponentesFarma/InserirCampan
 import { EtapasScript } from "../components/ComponentesFarma/InserirCampanhaDinamica/EtapasScript";
 import { PainelResultadoScript } from "../components/ComponentesFarma/InserirCampanhaDinamica/PainelResultadoScript";
 import { ModalConfirmarInsercao } from "../components/ComponentesFarma/InserirCampanhaDinamica/ModalConfirmarInsercao";
+import { ModalCalcularSupervisao } from "../components/ComponentesFarma/InserirCampanhaDinamica/ModalCalcularSupervisao";
 import Button from "../components/shared/Button/ButtonComponent";
 
 const estiloInput =
@@ -26,6 +27,7 @@ export function FarmaInserirCampanhaDinamica() {
   const h = useInserirCampanhaDinamica();
   const navigate = useNavigate();
   const [confirmando, setConfirmando] = useState(false);
+  const [escolhendoModo, setEscolhendoModo] = useState(false);
 
   const ocupado = h.salvando || h.executando || h.inserindo || h.abrindo;
   const executadoAntes = !!h.retorno;
@@ -34,6 +36,17 @@ export function FarmaInserirCampanhaDinamica() {
   function handleInserirClick() {
     // gerar o INSERT valida o ID da campanha e deixa o script que vai ser gravado à vista
     if (h.gerarInsert()) setConfirmando(true);
+  }
+
+  /** Supervisores/gerentes com valor: pergunta se soma ou sobrescreve. Sem valor nenhum, calcula direto. */
+  function handleCalcularSupervisao() {
+    if (h.previaSupervisao?.temValorExistente) setEscolhendoModo(true);
+    else h.calcularSupervisao("sobrescrever");
+  }
+
+  function escolherModo(modo: "somar" | "sobrescrever") {
+    setEscolhendoModo(false);
+    h.calcularSupervisao(modo);
   }
 
   async function handleConfirmarInsercao() {
@@ -165,9 +178,21 @@ export function FarmaInserirCampanhaDinamica() {
             inserindo={h.inserindo}
             onGerarInsert={h.gerarInsert}
             onInserir={handleInserirClick}
+            consolidacao={h.consolidacao}
+            onCalcularSupervisao={handleCalcularSupervisao}
+            onDesfazerConsolidacao={h.desfazerConsolidacao}
           />
         </div>
       </div>
+
+      {escolhendoModo && h.previaSupervisao && (
+        <ModalCalcularSupervisao
+          previa={h.previaSupervisao}
+          onSomar={() => escolherModo("somar")}
+          onSobrescrever={() => escolherModo("sobrescrever")}
+          onCancelar={() => setEscolhendoModo(false)}
+        />
+      )}
 
       {confirmando && h.retorno && (
         <ModalConfirmarInsercao

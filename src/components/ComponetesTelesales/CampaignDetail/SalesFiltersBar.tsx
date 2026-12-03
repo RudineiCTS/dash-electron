@@ -1,6 +1,7 @@
 import { FiDownload } from "react-icons/fi";
 import { CampaignOption } from "./FiltersBar";
 import { CampaignResult } from "../../../interfaces/CampaignResultTelesales";
+import { ScenarioOption } from "../../../interfaces/CampaignScenario";
 
 interface SalesFiltersBarProps {
   search: string;
@@ -13,6 +14,13 @@ interface SalesFiltersBarProps {
   vendedorOptions: string[];
   vendedor: string;
   onVendedorChange: (value: string) => void;
+
+  /** Cenário de comissão. Se não vier (ou vier vazio), o filtro não é exibido. */
+  scenarioOptions?: ScenarioOption[];
+  /** Cenário em uso: o escolhido ou, sem escolha, o principal do mês de apuração. */
+  scenarioValue?: number | null;
+  defaultScenarioId?: number | null;
+  onScenarioChange?: (idScenario: number | null) => void;
 
   onClearFilters: () => void;
   onExportCsv: () => void;
@@ -40,6 +48,10 @@ export function SalesFiltersBar({
   vendedorOptions,
   vendedor,
   onVendedorChange,
+  scenarioOptions = [],
+  scenarioValue = null,
+  defaultScenarioId = null,
+  onScenarioChange,
   onClearFilters,
   onExportCsv,
   onExportExcel,
@@ -95,6 +107,28 @@ export function SalesFiltersBar({
           ))}
         </select>
       </div>
+
+      {onScenarioChange && scenarioOptions.length > 0 && (
+        <div className="flex flex-col gap-1">
+          <label className={fieldLabel}>Cenário</label>
+          <select
+            className={`${fieldControl} w-64`}
+            value={scenarioValue ?? defaultScenarioId ?? ""}
+            onChange={(e) => {
+              const id = Number(e.target.value);
+              // Escolher o principal volta ao padrão da API (sem enviar idScenario).
+              onScenarioChange(id === defaultScenarioId ? null : id);
+            }}
+          >
+            {scenarioOptions.map((option) => (
+              <option key={option.idScenario} value={option.idScenario}>
+                {option.idScenario} · {option.description}
+                {option.idScenario === defaultScenarioId ? " (principal)" : ""}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
 
       <button
         onClick={onClearFilters}

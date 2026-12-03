@@ -56,7 +56,10 @@ export default function CampaignDetail() {
   const summary = state.summary;
   const allSummaries = state.allSummaries ?? (summary ? [summary] : []);
 
-  const { campaignsDetails, campaignResumeSellOut, loadingSellOut, errorSellOut } = useCampaignDetails(Number(id), summary?.isDynamic === null || false? false: true);
+  const {
+    campaignsDetails, campaignResumeSellOut, loadingSellOut, errorSellOut,
+    scenarioOptions, selectedScenario, selectScenario,
+  } = useCampaignDetails(Number(id), summary?.isDynamic === null || false? false: true);
   //CASE PARA FARMA--------------------------------------------------------------------
   // const allPersonRows = flattenCampaignPersonRows(campaignPersonRowsMock);
   // const tipoOptions = Array.from(new Set(campaignsDetails .map((row) => row.tipo)));
@@ -256,6 +259,10 @@ export default function CampaignDetail() {
             vendedorOptions={vendedorOptions}
             vendedor={salesFilters.vendedor}
             onVendedorChange={(vendedor) => setSalesFilters((f) => ({ ...f, vendedor }))}
+            scenarioOptions={scenarioOptions?.scenarios}
+            scenarioValue={selectedScenario}
+            defaultScenarioId={scenarioOptions?.defaultScenarioId}
+            onScenarioChange={selectScenario}
             onClearFilters={handleClearSalesFilters}
             onExportCsv={handleExportSalesCsv}
             onExportExcel={handleExportSalesExcel}

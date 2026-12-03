@@ -9,6 +9,15 @@ import {
   salvarScript,
 } from "../services/campanhaFarmaResultado";
 import { gerarInsertResultadoCampanha } from "../utils/gerarInsertResultadoCampanha";
+import { consolidarSupervisao, ModoConsolidacao, previaConsolidacao } from "../utils/consolidarSupervisao";
+
+/** Cálculo da supervisão aplicado ao retorno exibido (o retorno original não é alterado). */
+export interface ConsolidacaoAplicada {
+  modo: ModoConsolidacao;
+  supervisoresCalculados: number;
+  gerentesCalculados: number;
+  avisos: string[];
+}
 
 export type AbaResultado = "retorno" | "insert" | "conferencia";
 
@@ -50,6 +59,8 @@ export function useInserirCampanhaDinamica() {
   const [retorno, setRetorno] = useState<RetornoScript | null>(null);
   /** Texto do script que gerou `retorno`; se o texto do formulário mudar, o retorno fica desatualizado. */
   const [textoExecutado, setTextoExecutado] = useState<string | null>(null);
+  /** Modo do cálculo da supervisão, se o usuário já calculou; null = mostra o retorno como veio do script. */
+  const [modoConsolidacao, setModoConsolidacao] = useState<ModoConsolidacao | null>(null);
 
   const [aba, setAba] = useState<AbaResultado>("retorno");
   const [scriptInsert, setScriptInsert] = useState("");
@@ -64,6 +75,7 @@ export function useInserirCampanhaDinamica() {
 
   const limparRetorno = useCallback(() => {
     setRetorno(null);
+    setModoConsolidacao(null);
     setTextoExecutado(null);
     setScriptInsert("");
     setAba("retorno");
@@ -130,6 +142,43 @@ export function useInserirCampanhaDinamica() {
   }, []);
 
   const travado = registro?.status === "inserido";
+
+  /** O que já existe nas linhas de supervisor e gerente do retorno original (base do aviso antes de calcular). */
+  const previaSupervisao = useMemo(() => (retorno ? previaConsolidacao(retorno.linhas) : null), [retorno]);
+
+  /** Retorno + cálculo da supervisão (se aplicado). É o que a tela mostra, confere e vira INSERT; `retorno` fica como veio do script. */
+  const consolidado = useMemo(
+    () => (retorno && modoConsolidacao ? consolidarSupervisao(retorno.linhas, modoConsolidacao) : null),
+    [retorno, modoConsolidacao]
+  );
+  const retornoExibido = useMemo<RetornoScript | null>(
+    () => (retorno && consolidado ? { ...retorno, linhas: consolidado.linhas } : retorno),
+    [retorno, consolidado]
+  );
+  const consolidacao: ConsolidacaoAplicada | null =
+    consolidado && modoConsolidacao
+      ? {
+          modo: modoConsolidacao,
+          supervisoresCalculados: consolidado.supervisoresCalculados,
+          gerentesCalculados: consolidado.gerentesCalculados,
+          avisos: consolidado.avisos,
+        }
+      : null;
+
+  /** Calcula o valor de supervisores (equipe) e gerentes (supervisores + grandes contas). O INSERT antigo deixa de valer. */
+  const calcularSupervisao = useCallback((modo: ModoConsolidacao) => {
+    setModoConsolidacao(modo);
+    setScriptInsert("");
+    setAba("retorno");
+    setErro("");
+    setAviso("");
+  }, []);
+
+  const desfazerConsolidacao = useCallback(() => {
+    setModoConsolidacao(null);
+    setScriptInsert("");
+    setAba("retorno");
+  }, []);
   /** O script foi editado depois da última execução: o retorno na tela não corresponde mais ao texto. */
   const retornoDesatualizado = !!retorno && textoExecutado !== formulario.script;
   // compara o instante (o servidor pode devolver o mesmo horário em outro formato de texto)
@@ -201,7 +250,7 @@ export function useInserirCampanhaDinamica() {
   }, [formulario.script, limparRetorno]);
 
   const gerarInsert = useCallback((): string | null => {
-    if (!retorno || retorno.linhas.length === 0) {
+    if (!retornoExibido || retornoExibido.linhas.length === 0) {
       setErro("Execute o script para ter um retorno antes de gerar o INSERT.");
       return null;
     }
@@ -220,13 +269,13 @@ export function useInserirCampanhaDinamica() {
       idCampanha: Number(idCampanha),
       descricao: formulario.descricao.trim() || formulario.nome.trim(),
       dataCompetencia: registro?.dataCompetencia ?? dataCompetencia,
-      executadoEm: retorno.executadoEm,
-      linhas: retorno.linhas,
+      executadoEm: retornoExibido.executadoEm,
+      linhas: retornoExibido.linhas,
     });
     setScriptInsert(sql);
     setAba("insert");
     return sql;
-  }, [retorno, retornoDesatualizado, registro, formulario, dataCompetencia]);
+  }, [retornoExibido, retornoDesatualizado, registro, formulario, dataCompetencia]);
 
   const inserir = useCallback(async () => {
     if (!registro) return;
@@ -264,7 +313,11 @@ export function useInserirCampanhaDinamica() {
     registro,
     formulario,
     alterarCampo,
-    retorno,
+    retorno: retornoExibido,
+    previaSupervisao,
+    consolidacao,
+    calcularSupervisao,
+    desfazerConsolidacao,
     retornoDesatualizado,
     aba,
     setAba,

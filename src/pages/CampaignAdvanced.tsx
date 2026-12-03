@@ -18,10 +18,11 @@ import { MonthlyTrendSkeleton } from "../components/Skeleton/CampaignPanelAdvanc
 import { ComparativoPeriodosSkeleton } from "../components/Skeleton/CampaignPanelAdvancedSkeleton/ComparativoPeriodosSkeleton";
 import DynamicReportTab from "../components/ComponetesTelesales/DynamicReport_DISABLED/DynamicReportTab";
 import { downloadExcelMultiSheet } from "../utils/excelExport";
+import IndustryReportTab from "../components/ComponentesIndustria/IndustryReportTab";
 
 dayjs.locale('pt-br');
 
-type CampaignAdvancedTab = "comparativo" | "dinamico";
+type CampaignAdvancedTab = "comparativo" | "dinamico" | "industria";
 
 const MESES = [
   'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
@@ -256,19 +257,25 @@ export default function CampaignsAdvanced() {
                       #
                     </span>
                     <span className="text-lg text-github-btn-green-hover tracking-[2.5px] font-medium uppercase">
-                      Comparativo de Vendas e Positivação
+                      {activeTab === "industria" ? "Sell-Out Indústria" : "Comparativo de Vendas e Positivação"}
                     </span>
-                  </div>  
-                  <div className="ml-4 text-other-muted text-sm">Desempenho consolidado dos canais Televendas e Bees</div>
-                  <div className="flex gap-4">
-                    <Button
-                      label="Exportar Excel"
-                      icon={<FiDownload/>}
-                      variant={'primario'}
-                      disabled={!sellOutSummary || sellOutSummary.length === 0}
-                      onClick={handleExportExcel}
-                    ></Button>
                   </div>
+                  <div className="ml-4 text-other-muted text-sm">
+                    {activeTab === "industria"
+                      ? "Resultado de vendas por fabricante: evolução, origem, produtos, positivação, clientes e equipe comercial"
+                      : "Desempenho consolidado dos canais Televendas e Bees"}
+                  </div>
+                  {activeTab === "comparativo" && (
+                    <div className="flex gap-4">
+                      <Button
+                        label="Exportar Excel"
+                        icon={<FiDownload/>}
+                        variant={'primario'}
+                        disabled={!sellOutSummary || sellOutSummary.length === 0}
+                        onClick={handleExportExcel}
+                      ></Button>
+                    </div>
+                  )}
                 </div>                 
               </div>
             </div>
@@ -286,6 +293,17 @@ export default function CampaignsAdvanced() {
               }`}
             >
               Comparativo de Vendas
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab("industria")}
+              className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors cursor-pointer ${
+                activeTab === "industria"
+                  ? "bg-white text-other-secondaryBlue shadow-sm"
+                  : "text-gray-500 hover:text-other-secondaryBlue"
+              }`}
+            >
+              Sell-Out Indústria
             </button>
           </div>
 
@@ -404,6 +422,8 @@ export default function CampaignsAdvanced() {
                 </section>
               </>
             )}
+
+            {activeTab === "industria" && <IndustryReportTab />}
           </main>
         </>
     )

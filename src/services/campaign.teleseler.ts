@@ -4,6 +4,7 @@ import dayjs from "dayjs";
 import { CampaignSummary } from "../interfaces/CampaignSummary";
 import { CampaignResult } from "../interfaces/CampaignResultTelesales";
 import { CampaignSalesRow } from "../interfaces/CampaignSalesRow";
+import { CampaignScenarioOptions } from "../interfaces/CampaignScenario";
 import { ClientCampaignType, LineProductCampaignType, ManufacturesCampaignType, ProductCampaignType,PaginationType } from "../interfaces/TParamsCampaign";
 
 
@@ -40,13 +41,21 @@ export async function getCampaignSummaryDetailsById(idCampaign:number, signal?: 
 
 }
 
-export async function getCampaignResumeSellOutDetailsById(idCampaign:number, signal?: AbortSignal):Promise<CampaignSalesRow[]>{
+export async function getCampaignResumeSellOutDetailsById(idCampaign:number, signal?: AbortSignal, idScenario?: number | null):Promise<CampaignSalesRow[]>{
     const response = await api.get<CampaignSalesRow[]>(
         `campaign-resume-sellout/${idCampaign}`,
-        {   signal   }
+        {   params: idScenario != null ? { idScenario } : undefined, signal   }
     );
     return response.data;
 
+}
+
+export async function getCampaignResumeSellOutScenarios(idCampaign:number, signal?: AbortSignal):Promise<CampaignScenarioOptions>{
+    const response = await api.get<CampaignScenarioOptions>(
+        `campaign-resume-sellout/${idCampaign}/scenarios`,
+        {   signal   }
+    );
+    return response.data;
 }
 export async function getCampaignParamsManufactures(idCampaign:number, signal?:AbortSignal):Promise<ManufacturesCampaignType[]>{
     const response = await apiParams.get<ManufacturesCampaignType[]>(
