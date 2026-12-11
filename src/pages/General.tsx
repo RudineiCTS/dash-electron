@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import { Menu } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { Menu, X } from "lucide-react";
 import dayjs from "dayjs";
 import "dayjs/locale/pt-br";
 import MetaSelectionHeader from "../components/FieldSelectComponent";
@@ -10,7 +10,8 @@ import { ImportarValores } from "../components/ContentGeneral/ImportarValores";
 import { LinhaPreview } from "../components/ContentGeneral/SharedGeneral/PreviewTableImportacao";
 import { RodapeMetas } from "../components/ContentGeneral/SharedGeneral/RodapeMetas";
 import { ConsultaMetasKpi } from "../components/ContentGeneral/ConsultaMetasKpi";
-import { capturaMesEscolhido } from "../utils/gerarMeses";
+import { TimeTelevendasPainel } from "../components/ContentGeneral/TimeTelevendasPainel";
+import { capturaMesEscolhido, competenciaAtual } from "../utils/gerarMeses";
 import { ResumoMetasTelevendas } from "../interfaces/ResumoMetaTotalizador";
 import { SideBar } from "../components/SideBar";
 import { KpiItem, KpiSideBarPanel } from "../components/ContentGeneral/SharedGeneral/KpiSideBarPanel";
@@ -29,7 +30,7 @@ export const META_TABS: TabItem[] = [
   { id: 2, label: "Importar valores" },
   { id: 3, label: "Visualizar metas" },
   { id: 4, label: "Comissão KPI" },
-  { id: 5, label: "Prospecção" },
+  { id: 5, label: "Time televendas" },
   { id: 6, label: "Supervisor / Gerente" },
   { id: 7, label: "Histórico" },
 ];
@@ -48,8 +49,11 @@ function GeneralContent(){
     const [tabSelect, setTabSelect] = useState<TabItem>(
         () => META_TABS.find((tab) => podeUsarAba(tab.id)) ?? META_TABS[0]
     )
-    const [competencia, setCompetencia] = useState<string>("Setembro / 2026");
-    const [dataCometencia, setDataCompetencia] = useState<string | null>(null);
+    // a competência sempre abre no mês atual (a data fim acompanha, como se o usuário tivesse escolhido o mês)
+    const [competencia, setCompetencia] = useState<string>(() => competenciaAtual());
+    const [dataCometencia, setDataCompetencia] = useState<string | null>(
+        () => capturaMesEscolhido(competenciaAtual())?.dataFim ?? null
+    );
     const [tipoPessoa, setTipoPessoa] = useState<string>("SAC");
     const [linhasImportadas, setLinhasImportadas] = useState<LinhaPreview[]>([]);
     const [cenarioSelecionado, setCenarioSelecionado] = useState<Cenario | null>(null);
@@ -60,6 +64,14 @@ function GeneralContent(){
     const [secaoModalKpi, setSecaoModalKpi] = useState<string | null>(null);
     const [mobileOpen, setMobileOpen] = useState(false);
     const { scenarios, loading, error, copying, copyError, copyScenario, refetch } = useCommissionScenario();
+
+    // fecha o menu hambúrguer com Esc
+    useEffect(() => {
+        if (!mobileOpen) return;
+        const onKey = (e: KeyboardEvent) => e.key === "Escape" && setMobileOpen(false);
+        window.addEventListener("keydown", onKey);
+        return () => window.removeEventListener("keydown", onKey);
+    }, [mobileOpen]);
 
     const cenarios: Cenario[] = useMemo(
         () =>
@@ -73,6 +85,22 @@ function GeneralContent(){
                 idPeridoCompetencia: s.idPeriodCompetence,
             })),
         [scenarios]
+    );
+
+    // Período da competência do cabeçalho: o que começa e termina no mês (ex.: 108 = só dezembro);
+    // sem ele, o mais recente que termina no mês (ex.: 109 = outubro a dezembro).
+    const idPeriodoDaCompetencia = useMemo(() => {
+        const mes = dataCometencia?.slice(0, 7);
+        if (!mes) return null;
+        const terminaNoMes = scenarios
+            .filter((s) => s.endDate?.slice(0, 7) === mes)
+            .sort((a, b) => b.idPeriodCompetence - a.idPeriodCompetence);
+        const doMes = terminaNoMes.find((s) => s.startDate?.slice(0, 7) === mes);
+        return (doMes ?? terminaNoMes[0])?.idPeriodCompetence ?? null;
+    }, [scenarios, dataCometencia]);
+    const cenarioDaCompetencia = useMemo(
+        () => scenarios.find((s) => s.idPeriodCompetence === idPeriodoDaCompetencia)?.idScenario ?? null,
+        [scenarios, idPeriodoDaCompetencia]
     );
 
     async function handleCopiar(form: CopiaCenarioForm) {
@@ -105,31 +133,43 @@ function GeneralContent(){
         <div className="flex w-full h-full ">
         {mobileOpen && (
             <div
-                className="fixed inset-0 bg-black/60 z-40 lg:hidden"
+                className="fixed inset-0 bg-black/60 z-40"
                 onClick={() => setMobileOpen(false)}
             />
         )}
         <SideBar
          isMenuDefault={false}
          switchCampaign={()=>{}}
-         className={`flex flex-col bg-other-card w-72 h-screen lg:h-auto fixed lg:static z-50 transition-transform duration-200 ${
-            mobileOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
+         className={`flex flex-col bg-other-card w-72 h-screen overflow-y-auto fixed top-0 left-0 z-50 shadow-xl transition-transform duration-200 ${
+            mobileOpen ? "translate-x-0" : "-translate-x-full"
          }`}
         >
+            <button
+                type="button"
+                onClick={() => setMobileOpen(false)}
+                className="self-end m-3 mb-0 p-1.5 rounded-lg text-other-muted hover:bg-other-hoverbg cursor-pointer"
+                aria-label="Fechar menu"
+            >
+                <X size={20} />
+            </button>
             <KpiSideBarPanel
                 subtitulo={`Campanha ${tipoPessoa} · ${competencia}`}
                 buscaHabilitada={tabSelect.id === 4}
-                onSelecionarKpi={handleSelecionarKpiSidebar}
+                onSelecionarKpi={(item) => {
+                    setMobileOpen(false);
+                    handleSelecionarKpiSidebar(item);
+                }}
             />
         </SideBar>
         <div className="flex flex-col w-full min-w-0">
             <button
                 type="button"
                 onClick={() => setMobileOpen(true)}
-                className="lg:hidden p-3 text-general-textStrong"
-                aria-label="Abrir menu"
+                className="self-start flex items-center gap-2 m-2 px-3 py-2 rounded-lg text-sm font-semibold text-general-textStrong hover:bg-general-badgeBg cursor-pointer"
+                aria-label="Abrir menu de indicadores"
             >
                 <Menu size={22} />
+                Indicadores
             </button>
             <HeaderComponent
                 title="Parametrização "
@@ -207,7 +247,11 @@ function GeneralContent(){
                             onMetasImportadas={refetch}
                         />
                     ): tabSelect.id === 3?(
-                        <ConsultaMetasKpi/>
+                        <ConsultaMetasKpi
+                            // remonta quando o período muda (cenários carregam depois, ou troca de competência)
+                            key={idPeriodoDaCompetencia ?? "sem-periodo"}
+                            idPeriodoInicial={idPeriodoDaCompetencia}
+                        />
                     ): tabSelect.id === 4 ?(
                         <ParametrosMetaKpi
                             dataFim={dataCometencia}
@@ -215,13 +259,16 @@ function GeneralContent(){
                             reloadToken={reloadTokenKpi}
                             onSelecionarKpi={setKpiSelecionadoId}
                         />
+                    ): tabSelect.id === 5 ?(
+                        <TimeTelevendasPainel dataFim={dataCometencia} competencia={competencia} />
                     ):(<></>)
                 }
 
                 <RodapeMetas
                     cenarios={scenarios}
-                    periodoSugeridoId={cenarioSelecionado?.idPeridoCompetencia ?? null}
-                    cenarioSugeridoId={cenarioSelecionado?.id ?? null}
+                    // cenário escolhido em "Copiar cenário"; sem ele, o período da competência do topo
+                    periodoSugeridoId={cenarioSelecionado?.idPeridoCompetencia ?? idPeriodoDaCompetencia}
+                    cenarioSugeridoId={cenarioSelecionado?.id ?? cenarioDaCompetencia}
                     onMetasImportadas={refetch}
                 />
             </div>

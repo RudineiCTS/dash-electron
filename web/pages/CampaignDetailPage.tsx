@@ -239,7 +239,7 @@ export default function CampaignDetailPage() {
                   </thead>
                   <tbody>
                     {ordenadas.slice(0, limite).map((r) => {
-                      const bateu = !r.assessedHidden && r.percentageAchieved >= 100
+                      const bateu = !r.assessedHidden && (r.percentageAchieved ?? 0) >= 100
                       // a linha da própria pessoa logada: é a única com o prêmio à vista quando ele está escondido
                       const souEu = !!idPessoa && r.idPersonSales === idPessoa
                       return (
@@ -283,7 +283,7 @@ export default function CampaignDetailPage() {
                               <ValorOculto className="text-xs" />
                             ) : (
                               <div className="flex items-center gap-2">
-                                <ProgressBar percent={r.percentageAchieved} achieved={bateu} />
+                                <ProgressBar percent={r.percentageAchieved ?? 0} achieved={bateu} />
                                 <span
                                   className={`w-14 shrink-0 text-right text-xs font-semibold ${bateu ? 'text-other-greenflag' : ''}`}
                                 >

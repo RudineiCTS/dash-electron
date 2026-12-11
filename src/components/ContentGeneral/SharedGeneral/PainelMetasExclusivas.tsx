@@ -246,6 +246,14 @@ export function PainelMetasExclusivas({
           </p>
         )}
 
+        {!x.erroScript && !x.editado && x.avisosScript.length > 0 && (
+          <ul className="flex flex-col gap-1 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs text-indigo-950">
+            {x.avisosScript.map((aviso) => (
+              <li key={aviso}>• {aviso}</li>
+            ))}
+          </ul>
+        )}
+
         {x.erroExecucao && (
           <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-3 text-sm font-medium text-red-700">{x.erroExecucao}</p>
         )}

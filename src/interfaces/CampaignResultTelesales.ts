@@ -10,9 +10,11 @@ export interface CampaignResult {
   /** Grupo do digitador (Prospeção, Fidelização, Exclusiva, SAC); vazio quando não cadastrado. */
   personGroup?: string | null;
   personSubGroup?: string | null;
-  individualTarget: number;
+  /** null em campanha sem meta individual (ex.: campanha dinâmica). */
+  individualTarget: number | null;
   assessedValue: number;
-  percentageAchieved: number;
+  /** null em campanha sem meta individual (ex.: campanha dinâmica) e quando o apurado está oculto. */
+  percentageAchieved: number | null;
   ranking: number;
   award: number;
   calculationLog: string;

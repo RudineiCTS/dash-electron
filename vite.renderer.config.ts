@@ -11,6 +11,10 @@ export default defineConfig({
   plugins: [
     react()
   ],
+  resolve: {
+    // telas do site web (web/) reaproveitadas no desktop importam de '@shared/...'
+    alias: { '@shared': fileURLToPath(new URL('./src', import.meta.url)) },
+  },
   define: {
     __APP_VERSION__: JSON.stringify(pkg.version),
   },

@@ -35,12 +35,18 @@ function CampoResumo({ label, valor, destaque = false }: { label: string; valor:
     );
 }
 
+const capitalizar = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** "Dezembro / 2026"; período de vários meses: "Outubro a Dezembro / 2026". */
 function rotuloCompetencia(cenario: CommissionScenario | null, periodoId: number | null): string {
     const inicio = cenario?.startDate ? dayjs(cenario.startDate) : null;
-    if (inicio?.isValid()) {
-        const texto = inicio.format("MMMM / YYYY");
-        return texto.charAt(0).toUpperCase() + texto.slice(1);
+    const fim = cenario?.endDate ? dayjs(cenario.endDate) : null;
+    if (inicio?.isValid() && fim?.isValid() && !inicio.isSame(fim, "month")) {
+        const deAno = inicio.isSame(fim, "year") ? "" : ` / ${inicio.format("YYYY")}`;
+        return `${capitalizar(inicio.format("MMMM"))}${deAno} a ${capitalizar(fim.format("MMMM / YYYY"))}`;
     }
+    const mes = inicio?.isValid() ? inicio : fim?.isValid() ? fim : null;
+    if (mes) return capitalizar(mes.format("MMMM / YYYY"));
     return periodoId ? `Período #${periodoId}` : "-";
 }
 
@@ -64,13 +70,13 @@ export function RodapeMetas({ cenarios, periodoSugeridoId, cenarioSugeridoId, on
         if (cenarioSugeridoId != null) setCenarioId(cenarioSugeridoId);
     }, [periodoSugeridoId, cenarioSugeridoId]);
 
-    // a lista de cenários chega depois do primeiro desenho
+    // a lista de cenários chega depois do primeiro desenho: só cai no primeiro da lista se não há sugestão
     useEffect(() => {
-        if (periodoId == null && cenarios.length > 0) {
+        if (periodoId == null && periodoSugeridoId == null && cenarios.length > 0) {
             setPeriodoId(cenarios[0].idPeriodCompetence);
             setCenarioId(cenarios[0].idScenario);
         }
-    }, [cenarios, periodoId]);
+    }, [cenarios, periodoId, periodoSugeridoId]);
 
     const cenarioDoPeriodo = cenarios.find((c) => c.idPeriodCompetence === periodoId) ?? inicial;
     const { totais, carregando, erro, recarregar } = useTotaisMetas(periodoId);

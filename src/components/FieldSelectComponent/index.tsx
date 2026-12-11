@@ -1,5 +1,4 @@
-import { useState } from "react";
-import { Copy, RefreshCw } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import { gerarCompetencias } from "../../utils/gerarMeses";
 
 const COMPETENCIAS = gerarCompetencias(12);
@@ -69,13 +68,6 @@ export default function MetaSelectionHeader({
   buscaHabilitada,
   onRecarregar,
 }: MetaSelectionHeaderProps) {
-  const [copied, setCopied] = useState<boolean>(false);
-
-  const handleCopiar = () => {
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1600);
-  };
-
   return (
     <div
       className="font-inter flex flex-wrap items-center gap-8 rounded-[10px] border border-general-cardBorder
@@ -118,16 +110,6 @@ export default function MetaSelectionHeader({
         </div>
       </label>
 
-      <button
-        onClick={handleCopiar}
-        className={`flex items-center gap-2 rounded-lg border border-general-buttonBorder px-3.5 py-[9px] text-[13px]
-                    font-semibold text-general-buttonText transition-colors duration-150 cursor-pointer ${
-                      copied ? "bg-general-buttonActiveBg" : "bg-white"
-                    }`}
-      >
-        <Copy size={14} strokeWidth={2} />
-        {copied ? "Copiado da competência anterior" : "Copiar da competência anterior"}
-      </button>
 
       <div className="ml-auto text-[13px] text-general-footerText">
         Lote atual: {competencia} · {tipoPessoa}

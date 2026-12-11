@@ -57,6 +57,8 @@ export function useImportacaoExclusivas({ periodoId, cenarioId, onImportado }: O
   const [editado, setEditado] = useState(false);
   const [carregandoScript, setCarregandoScript] = useState(false);
   const [erroScript, setErroScript] = useState("");
+  /** Avisos da API ao montar o script (ex.: de onde vieram os vendedores, divergência com o mínimo garantido). */
+  const [avisosScript, setAvisosScript] = useState<string[]>([]);
   const [restaurar, setRestaurar] = useState(0);
 
   const [executando, setExecutando] = useState<"simular" | "importar" | null>(null);
@@ -98,6 +100,7 @@ export function useImportacaoExclusivas({ periodoId, cenarioId, onImportado }: O
 
     if (!variaveis) {
       setScript("");
+      setAvisosScript([]);
       setErroScript(periodoId == null ? "Escolha o período de competência." : "Informe valores numéricos nos campos de ID e positivação.");
       return;
     }
@@ -109,6 +112,7 @@ export function useImportacaoExclusivas({ periodoId, cenarioId, onImportado }: O
       try {
         const resposta = await gerarScriptExclusivas(variaveis, controller.signal);
         setScript(resposta.script);
+        setAvisosScript(resposta.avisos ?? []);
       } catch (e) {
         if (controller.signal.aborted) return;
         setScript("");
@@ -179,6 +183,7 @@ export function useImportacaoExclusivas({ periodoId, cenarioId, onImportado }: O
     restaurarScript,
     carregandoScript,
     erroScript,
+    avisosScript,
     executando,
     resultado,
     erroExecucao,

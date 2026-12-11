@@ -16,7 +16,8 @@ export type RotaRestrita =
   | "campaigns-history"
   | "campaign-received"
   | "params-telesales"
-  | "params-general";
+  | "params-general"
+  | "campanhas-dinamicas";
 
 const ROTAS_POR_PERFIL: Record<number, readonly RotaRestrita[]> = {
   [PERFIL_CAMPANHA.CONSULTA]: ["campaigns", "campaigns-advanced", "campaigns-history", "campaign-received"],
@@ -28,6 +29,7 @@ const ROTAS_POR_PERFIL: Record<number, readonly RotaRestrita[]> = {
     "campaign-received",
     "params-telesales",
     "params-general",
+    "campanhas-dinamicas",
   ],
 };
 

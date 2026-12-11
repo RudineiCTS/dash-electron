@@ -46,9 +46,14 @@ function DetalheDigitador({ digitador }: { digitador: ComissaoTelevendasMetasDig
     );
 }
 
-export function ConsultaMetasKpi() {
-    const [idDigitado, setIdDigitado] = useState("103");
-    const [idPeriodoCompetencia, setIdPeriodoCompetencia] = useState<number | null>(103);
+interface ConsultaMetasKpiProps {
+    /** IDComissaoVendasPeriodoCompetencia da competência escolhida no cabeçalho (abre no mês atual). */
+    idPeriodoInicial: number | null;
+}
+
+export function ConsultaMetasKpi({ idPeriodoInicial }: ConsultaMetasKpiProps) {
+    const [idDigitado, setIdDigitado] = useState(idPeriodoInicial != null ? String(idPeriodoInicial) : "");
+    const [idPeriodoCompetencia, setIdPeriodoCompetencia] = useState<number | null>(idPeriodoInicial);
     const [idPessoaExpandido, setIdPessoaExpandido] = useState<number | null>(null);
     const { comissaoTelevendasMetas, loading, error} = useComissaoTelevendasMetas(idPeriodoCompetencia);    
     const [termoAplicado, setTermoAplicado] = useState("");

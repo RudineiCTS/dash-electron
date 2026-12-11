@@ -1,11 +1,11 @@
-import { FiActivity, FiArchive, FiBarChart2, FiBook, FiGrid, FiSettings } from "react-icons/fi";
+import { FiActivity, FiArchive, FiBarChart2, FiBook, FiCode, FiGrid, FiSettings } from "react-icons/fi";
 import { NavCard } from "../components/shared/CardNavigation";
 import { usePermissoes } from "../hook/usePermissoes";
 
 
 export function MenuHub() {
     const { podeAcessar } = usePermissoes();
-    const mostraParametros = podeAcessar("params-general") || podeAcessar("params-telesales");
+    const mostraParametros = podeAcessar("params-general") || podeAcessar("params-telesales") || podeAcessar("campanhas-dinamicas");
     return (
         <div className='flex flex-col items-center  w-full h-full p-10 gap-10'>
             <div className="flex flex-col gap-2 w-full">
@@ -47,7 +47,10 @@ export function MenuHub() {
                     )}    
                     {podeAcessar("params-telesales") && (
                     <NavCard to="/params-telesales" icon={FiArchive} titulo="Outros Parâmetros" categoria="Parâmetros" descricao="Acesse o menu de campanhas recebidas" rodape="Indisponível" />
-                    )}                
+                    )}
+                    {podeAcessar("campanhas-dinamicas") && (
+                    <NavCard to="/campanhas-dinamicas" icon={FiCode} titulo="Campanhas dinâmicas" categoria="Campanhas" descricao="Veja, edite ou exclua os scripts das campanhas dinâmicas" rodape="Acesse agora" />
+                    )}
                 </div>
 
             </div>

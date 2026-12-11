@@ -48,6 +48,7 @@ import { FarmaMenuHub } from './pages/FarmaMenuHub'
 import { FarmaInserirCampanhaDinamica } from './pages/FarmaInserirCampanhaDinamica'
 import { FarmaCampanhasMes } from './pages/FarmaCampanhasMes'
 import { FarmaValidacaoCampanhas } from './pages/FarmaValidacaoCampanhas'
+import { CampanhasDinamicas } from './pages/CampanhasDinamicas'
 
 function CampaignsFilterScope() {
   return (
@@ -74,6 +75,7 @@ createRoot(document.getElementById('app')!).render(
               <Route path="campaign-received" element={<RotaProtegida rota="campaign-received"><Home /></RotaProtegida>} />
               <Route path={"params-general"} element={<RotaProtegida rota="params-general"><General/></RotaProtegida>}/>
               <Route path={"params-telesales"} element={<RotaProtegida rota="params-telesales"><ParamTelesales/></RotaProtegida>}/>
+              <Route path={"campanhas-dinamicas"} element={<RotaProtegida rota="campanhas-dinamicas"><CampanhasDinamicas/></RotaProtegida>}/>
               <Route path="menu" element={<MenuHub />} />
               <Route path="farma" element={<FarmaMenuHub />} />
               <Route path="farma/inserir-campanha-dinamica" element={<FarmaInserirCampanhaDinamica />} />

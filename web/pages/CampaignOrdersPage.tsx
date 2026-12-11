@@ -8,6 +8,7 @@ import { getCampaignSummaryDetailsById, getCampaignSummaryPerPeriod } from '@sha
 import { PERMITIR_TROCA_USUARIO, useUsuario } from '../auth/UsuarioContext'
 import { useGestor } from '../auth/useGestor'
 import { BotaoExportarExcel } from '../components/BotaoExportarExcel'
+import { ClientesFaltantesCard } from '../components/ClientesFaltantesCard'
 import { PainelDesempenho } from '../components/PainelDesempenho'
 import { PedidosPendentesCard } from '../components/PedidosPendentesCard'
 import { Stat } from '../components/Stat'
@@ -75,7 +76,7 @@ export default function CampaignOrdersPage() {
   // O total da campanha (resumo) escondido é da equipe: o que vale aqui é a linha da pessoa e os pedidos dela, que a API já mascara.
   const apuradoOculto = !!(meu?.assessedHidden || pedidos.data?.assessedHidden)
   // Sem meta individual não há percentual a mostrar (o ranking devolve 0,00%, que enganaria).
-  const temPercentual = !!meu && (meu.individualTarget > 0 || meu.percentageAchieved > 0)
+  const temPercentual = !!meu && ((meu.individualTarget ?? 0) > 0 || (meu.percentageAchieved ?? 0) > 0)
 
   // Painel "Meu desempenho": meta/prazo e posição, só com o que a tela já carregou
   // "de N" conta só quem tem ranking (> 0): o mesmo critério do selo nos cards da lista de campanhas
@@ -89,6 +90,7 @@ export default function CampaignOrdersPage() {
     <>
       <PedidosPendentesCard idCampaign={idCampaign} competencia={competencia} idPessoa={idAlvo} />
       <PedidosPendentesCard idCampaign={idCampaign} competencia={competencia} idPessoa={idAlvo} tipo="excluidos" />
+      <ClientesFaltantesCard idCampaign={idCampaign} idPessoa={idAlvo} />
     </>
   ) : null
 

@@ -12,6 +12,9 @@ export const gerarCompetencias = (quantidade: number): string[] =>
     return `${capitalizar(data.format("MMMM"))} / ${data.format("YYYY")}`;
   });
 
+// Competência do mês atual no mesmo formato das opções: "Dezembro / 2026"
+export const competenciaAtual = (): string => gerarCompetencias(1)[0];
+
 const MESES = Array.from({ length: 12 }, (_, i) =>
   dayjs().month(i).format("MMMM").toLowerCase()
 );

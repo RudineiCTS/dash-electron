@@ -46,6 +46,27 @@ function data(valor: string | null) {
 export default function ExclusivasPage() {
   const { idPessoa, usuario } = useUsuario()
   const { ehGestor, carregando: carregandoGestor } = useGestor(idPessoa)
+  return (
+    <ExclusivasPainel
+      idPessoa={idPessoa}
+      ehGestor={ehGestor}
+      carregandoGestor={carregandoGestor}
+      nomeUsuario={usuario?.operatorName ?? null}
+    />
+  )
+}
+
+interface ExclusivasPainelProps {
+  /** Pessoa do televendas logada (null se não há). */
+  idPessoa: number | null
+  /** Gestor vê todas as indústrias e operadores. */
+  ehGestor: boolean
+  carregandoGestor?: boolean
+  nomeUsuario?: string | null
+}
+
+/** Conteúdo da tela de Exclusivas, sem depender do login do site: o desktop usa direto na visão de gestor. */
+export function ExclusivasPainel({ idPessoa, ehGestor, carregandoGestor = false, nomeUsuario = null }: ExclusivasPainelProps) {
   const pronto = (!!idPessoa || ehGestor) && !carregandoGestor
   /** null = de todos (gestor). */
   const idPessoaFiltro = ehGestor ? null : idPessoa
@@ -149,7 +170,7 @@ export default function ExclusivasPage() {
         </h1>
         {pronto && resumo.data && resumo.data.length > 0 && (
           <p className="text-sm text-github-text-muted">
-            {usuario?.operatorName && <>{usuario.operatorName}{ehGestor && ' (gestor)'} · </>}
+            {nomeUsuario && <>{nomeUsuario}{ehGestor && ' (gestor)'} · </>}
             <strong className="font-semibold text-github-text">{totalPositivados.toLocaleString('pt-BR')}</strong> positivados
             {geradoEm && <> · atualizado em {dayjs(geradoEm).format('DD/MM HH:mm')}</>}
           </p>

@@ -65,12 +65,12 @@ export function montarDesempenho(
   const tipoCampanha = meu?.campaignTypeDescription ?? resumo?.campaignTypeDescription ?? ''
 
   let base: Pick<MetaPrazo, 'origem' | 'meta' | 'realizado' | 'percentual'> | null = null
-  if (meu && meu.individualTarget > 0) {
+  if (meu && (meu.individualTarget ?? 0) > 0) {
     base = {
       origem: 'individual',
-      meta: meu.individualTarget,
+      meta: meu.individualTarget ?? 0,
       realizado: meu.assessedValue,
-      percentual: meu.percentageAchieved,
+      percentual: meu.percentageAchieved ?? 0,
     }
   } else if (resumo && temMeta(resumo)) {
     base = {

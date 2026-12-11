@@ -38,6 +38,10 @@ function useContextoAtual(): string | undefined {
     return 'Histórico de Campanhas';
   }
 
+  if (matchPath('/campanhas-dinamicas', location.pathname)) {
+    return 'Campanhas Dinâmicas';
+  }
+
   if (matchPath('/campaigns', location.pathname)) {
     return 'Campanhas Rodando';
   }
