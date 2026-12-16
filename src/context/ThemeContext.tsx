@@ -22,6 +22,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     useEffect(() => {
         document.documentElement.setAttribute('data-theme', theme)
         localStorage.setItem(STORAGE_KEY, theme)
+        // Electron: acompanha a cor da title bar nativa (no web compassAPI não existe)
+        window.compassAPI?.setTheme?.(theme).catch(() => undefined)
     }, [theme])
 
     function toggleTheme() {

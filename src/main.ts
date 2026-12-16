@@ -51,11 +51,13 @@ function setupAutoUpdater() {
 
 interface CompassStoreSchema {
   hasSeenWelcome: boolean;
+  theme: 'dark' | 'light';
 }
 
 const compassStore = new Store<CompassStoreSchema>({
   defaults: {
     hasSeenWelcome: false,
+    theme: 'light',
   },
 });
 
@@ -66,17 +68,29 @@ ipcMain.handle('compass:set-has-seen-welcome', (_event, value: boolean) => {
   return true;
 });
 
+// Cor da title bar nativa por tema (dark = paleta Claude Code)
+const TITLEBAR_COLORS = { light: '#32307B', dark: '#1f1e1d' } as const;
+
+const titleBarOverlayFor = (theme: 'dark' | 'light') => ({
+  color: TITLEBAR_COLORS[theme],
+  symbolColor: '#FFFFFF',
+  height: 44,
+});
+
+// O renderer avisa a troca de tema; salva para a próxima abertura já vir na cor certa.
+ipcMain.handle('compass:set-theme', (event, theme: 'dark' | 'light') => {
+  const safeTheme = theme === 'dark' ? 'dark' : 'light';
+  compassStore.set('theme', safeTheme);
+  BrowserWindow.fromWebContents(event.sender)?.setTitleBarOverlay?.(titleBarOverlayFor(safeTheme));
+});
+
 const createWindow = () => {
   // Create the browser window.
   const mainWindow = new BrowserWindow({
     width: 800,
     height: 600,
     titleBarStyle: 'hidden',
-    titleBarOverlay: {
-      color: '#32307B',       // fundo da área dos botões (bate com o resto da barra)
-      symbolColor: '#FFFFFF', // cor dos ícones minimizar/maximizar/fechar
-      height: 44,             // altura da barra — combine com a altura do seu header React
-    },
+    titleBarOverlay: titleBarOverlayFor(compassStore.get('theme', 'light')),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
     },

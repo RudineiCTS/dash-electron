@@ -1,24 +1,28 @@
 import { useState } from "react";
 import { TableComponent, TableRow } from "./SharedGeneral/TableComponent";
 import { useComissaoVendasKpi } from "../../hook/useComissaoVendasKpi";
+import { ComissaoVendasKpi } from "../../interfaces/ComissaoVendasKpi";
 
 const listHeaders = [
-    { id: 0, name: "Código" },
-    { id: 1, name: "Descrição KPI" },
-    { id: 2, name: "Natureza" },
-    { id: 3, name: "Prioridade" },
-    { id: 4, name: "Tipo Pessoa" },
-    { id: 5, name: "Fórmula de Cálculo" },
-    { id: 6, name: "Tipo Meta" },
-    { id: 7, name: "Faixa Premiação" },
-    { id: 8, name: "Nome KPI" },
+    { id: 0, name: "ID KPI" },
+    { id: 1, name: "Código" },
+    { id: 2, name: "Descrição KPI" },
+    { id: 3, name: "Natureza" },
+    { id: 4, name: "Prioridade" },
+    { id: 5, name: "Tipo Pessoa" },
+    { id: 6, name: "ID Fórmula Cálculo" },
+    { id: 7, name: "Fórmula de Cálculo" },
+    { id: 8, name: "Tipo Meta" },
+    { id: 9, name: "ID Faixa Premiação" },
+    { id: 10, name: "Faixa Premiação" },
+    { id: 11, name: "Nome KPI" },
 ];
 
 interface ParametrosMetaKpiProps {
     dataFim: string | null;
     busca?: string;
     reloadToken?: number;
-    onSelecionarKpi?: (idComissaoVendasKpi: number) => void;
+    onSelecionarKpi?: (kpi: ComissaoVendasKpi) => void;
 }
 
 export function ParametrosMetaKpi({ dataFim, busca = "", reloadToken, onSelecionarKpi }: ParametrosMetaKpiProps) {
@@ -38,13 +42,16 @@ export function ParametrosMetaKpi({ dataFim, busca = "", reloadToken, onSelecion
     const linhas: TableRow[] = kpisFiltrados.map((kpi) => ({
         key: kpi.idComissaoVendasKpi,
         cells: [
+            kpi.idComissaoVendasKpi ?? "-",
             kpi.codigoKpi ?? "-",
             kpi.descricaoKpi ?? "-",
             kpi.natureza ?? "-",
             kpi.prioridade ?? "-",
             kpi.tipoPessoa ?? "-",
+            kpi.idComissaoVendasFormulaCalculo ?? "-",
             kpi.descricaoFormulaCalculo ?? "-",
             kpi.descricaoMetaTipo ?? "-",
+            kpi.idComissaoVendasTipoFaixaPremiacao ?? "-",
             kpi.descricaoTipoFaixaPremiacao ?? "-",
             kpi.nomeKpi ?? "-",
         ],
@@ -53,7 +60,8 @@ export function ParametrosMetaKpi({ dataFim, busca = "", reloadToken, onSelecion
     function handleClickLinha(key: string | number) {
         const id = Number(key);
         setKpiSelecionadoId(id);
-        onSelecionarKpi?.(id);
+        const kpi = kpis.find((k) => k.idComissaoVendasKpi === id);
+        if (kpi) onSelecionarKpi?.(kpi);
     }
 
     return (

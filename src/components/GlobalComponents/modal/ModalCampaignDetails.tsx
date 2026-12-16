@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { FiX } from "react-icons/fi";
+import { FiAlertTriangle, FiX } from "react-icons/fi";
 import { Identification } from "../IdentificacionComponent/Identificacion";
 import { PublicTarget } from "../PublicTargetComponent/PublicTarget";
 import { TargetControl } from "../TargetControlComponent/TargetControl";
@@ -13,7 +13,9 @@ import { exportProductsToCsv } from "../../../utils/csvExport";
 import Input from "../InputComponent";
 import StatusBar from "../StatusBarComponent";
 import { getCampaignScript } from "../../../services/campaignScript";
+import { calculateCampaignTelesales } from "../../../services/campaign.teleseler";
 import { ScriptChoiceModal } from "./ScriptChoiceModal";
+import { AddProductLineModal } from "./AddProductLineModal";
 
 
 type CampaignConfigTab =
@@ -56,6 +58,9 @@ interface CampaignConfigModalProps {
 }
 
 
+/** Só campanhas com IDCampanhaTelevendasPeriodoCompetenciaSituacao = 1 podem ser reapuradas. */
+const SITUACAO_CALCULAVEL = 1;
+
 const statusStyles: Record<CampaignConfigData["status"], string> = {
   ATIVA: "bg-emerald-100 text-emerald-700",
   INATIVA: "bg-other-badge text-other-muted",
@@ -74,11 +79,20 @@ export function CampaignConfigModal({
   const [scriptLoading, setScriptLoading] = useState(false);
   const [scriptMessage, setScriptMessage] = useState<{ text: string; type: "success" | "error" } | null>(null);
   const [scriptOptions, setScriptOptions] = useState<{ simpleScript: string; completeScript: string } | null>(null);
+  const [addLineOpen, setAddLineOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [reprocessing, setReprocessing] = useState(false);
+  const [actionMessage, setActionMessage] = useState<{ text: string; type: "success" | "error" } | null>(null);
   const {
     clientList,
     client,
     manufactures,
     lineProducts,
+    lineProductsView,
+    addLineProduct,
+    removeLineProduct,
+    saveLineProducts,
+    hasPendingLineChanges,
     products,
     goToClientsPage,
     setClientsPageSize,
@@ -96,6 +110,7 @@ export function CampaignConfigModal({
     error: conditioningError,
   } = useCampaignConditioning(form.idCampaign);
   const conditioningItem = conditioning[0];
+  const situacaoBloqueiaCalculo = form.idCompetencePeriodStatus !== SITUACAO_CALCULAVEL;
   const conditioningTargetPercent = conditioningItem?.validationResult ?? 0;
   const conditioningAchievedPercent = conditioningItem?.percentageAchieved ?? 0;
   const conditioningBlocked = conditioningAchievedPercent < conditioningTargetPercent;
@@ -129,12 +144,13 @@ export function CampaignConfigModal({
     return mapManufactures;
   }
   function mapLineProductsToItens():ItensProps[] {
-    const mapLineProducts:ItensProps[] = lineProducts.map((m)=> {
+    const mapLineProducts:ItensProps[] = lineProductsView.map((m)=> {
         return {
           id: m.idCampaign,
           idItem: m.idProductLine,
           nomeItem: m.name,
-          isValido: m.isValid          
+          isValido: m.isValid,
+          pendente: m.pending
         }
     })
     return mapLineProducts;
@@ -182,6 +198,57 @@ export function CampaignConfigModal({
       } finally {
         setScriptLoading(false);
       }
+    }
+
+    function showActionMessage(text: string, type: "success" | "error") {
+      setActionMessage({ text, type });
+      setTimeout(() => setActionMessage(null), 5000);
+    }
+
+    function apiErrorMessage(err: unknown, fallback: string) {
+      return (err as { response?: { data?: { message?: string } } })?.response?.data?.message ?? fallback;
+    }
+
+    async function handleSave() {
+      if (saving || !hasPendingLineChanges) return;
+      setSaving(true);
+      setActionMessage(null);
+      try {
+        await saveLineProducts();
+        showActionMessage("Alterações salvas.", "success");
+      } catch (err) {
+        showActionMessage(apiErrorMessage(err, "Erro ao salvar as alterações da campanha."), "error");
+      } finally {
+        setSaving(false);
+      }
+    }
+
+    async function handleReprocess() {
+      if (situacaoBloqueiaCalculo) {
+        showActionMessage(
+          `A campanha ${form.idCampaign} está na situação ${form.idCompetencePeriodStatus} e não pode ser reapurada (só situação ${SITUACAO_CALCULAVEL}).`,
+          "error"
+        );
+        return;
+      }
+      if (reprocessing || hasPendingLineChanges || form.isDynamic === true) return;
+      if (!window.confirm(`Reapurar a campanha ${form.idCampaign}? O resultado atual será recalculado.`)) return;
+      setReprocessing(true);
+      setActionMessage(null);
+      try {
+        await calculateCampaignTelesales(form.idCampaign);
+        showActionMessage("Campanha reapurada com sucesso.", "success");
+        onSaveAndReprocess?.(form);
+      } catch (err) {
+        showActionMessage(apiErrorMessage(err, "Erro ao reapurar a campanha."), "error");
+      } finally {
+        setReprocessing(false);
+      }
+    }
+
+    function handleClose() {
+      if (hasPendingLineChanges && !window.confirm("Há alterações não salvas. Fechar e descartar?")) return;
+      onCloseModal();
     }
 
     async function handleChooseScript(type: "simple" | "complete") {
@@ -245,7 +312,7 @@ export function CampaignConfigModal({
           </div>
           <div className="flex items-center gap-2">
             <button
-              onClick={onCloseModal}
+              onClick={handleClose}
               aria-label="Fechar"
               className="flex h-8 w-8 items-center justify-center rounded-md border border-[var(--btn-secondary-border)] text-other-muted transition-colors hover:bg-[var(--btn-secondary-hover-bg)] cursor-pointer"
             >
@@ -317,6 +384,9 @@ export function CampaignConfigModal({
                   <ListCardItem
                     NomeItens="Linha Produto"
                     itens={mapLineProductsToItens()}
+                    isEditable
+                    onAdicionar={() => setAddLineOpen(true)}
+                    onRemover={removeLineProduct}
                   />
                 </div>
                 {/* lista de produtos */}
@@ -427,19 +497,59 @@ export function CampaignConfigModal({
           )}
         </div>
 
+        {situacaoBloqueiaCalculo && (
+          <div className="flex shrink-0 items-center gap-2 border-t border-l-4 border-other-border border-l-amber-500 bg-amber-50 px-6 py-2 text-xs text-amber-800">
+            <FiAlertTriangle className="shrink-0 text-amber-600" />
+            Esta campanha está na situação {form.idCompetencePeriodStatus} e não pode ser reapurada. Só campanhas na situação {SITUACAO_CALCULAVEL} são calculadas.
+          </div>
+        )}
+
         {/* Footer */}
         <div className="flex shrink-0 items-center justify-between border-t border-other-border px-6 py-4">          
           <div className="flex items-center gap-3">
-        
             <button
-            //   onClick={() => onSaveAndReprocess(form)}
-              className="rounded-md bg-[var(--gh-btn-green)] px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-[var(--gh-btn-green-hover)] cursor-pointer"
+              onClick={handleSave}
+              disabled={saving || !hasPendingLineChanges}
+              title={!hasPendingLineChanges ? "Nenhuma alteração para salvar" : undefined}
+              className="rounded-md bg-[var(--gh-btn-green)] px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-[var(--gh-btn-green-hover)] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              Salvar e reapurar
+              {saving ? "Salvando..." : "Salvar"}
             </button>
+            <button
+              onClick={handleReprocess}
+              disabled={reprocessing || hasPendingLineChanges || form.isDynamic === true}
+              title={
+                situacaoBloqueiaCalculo
+                  ? `Campanha na situação ${form.idCompetencePeriodStatus}: só a situação ${SITUACAO_CALCULAVEL} pode ser reapurada`
+                  : form.isDynamic === true
+                  ? "Campanhas dinâmicas não são reapuradas pela procedure"
+                  : hasPendingLineChanges
+                    ? "Salve as alterações antes de reapurar"
+                    : undefined
+              }
+              className="rounded-md border border-[var(--gh-btn-green)] px-4 py-2 text-sm font-semibold text-[var(--gh-btn-green)] transition-colors hover:bg-[var(--btn-secondary-hover-bg)] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {reprocessing ? "Reapurando..." : "Reapurar"}
+            </button>
+            {hasPendingLineChanges && !actionMessage && (
+              <span className="text-xs text-other-muted">Há alterações não salvas.</span>
+            )}
+            {actionMessage && (
+              <span className={`text-xs ${actionMessage.type === "success" ? "text-emerald-600" : "text-red-500"}`}>
+                {actionMessage.text}
+              </span>
+            )}
           </div>
         </div>
       </div>
+
+      {addLineOpen && (
+        <AddProductLineModal
+          linkedIds={lineProductsView.map((l) => l.idProductLine)}
+          onAdd={addLineProduct}
+          onClose={() => setAddLineOpen(false)}
+        />
+      )}
 
       {scriptOptions && (
         <ScriptChoiceModal

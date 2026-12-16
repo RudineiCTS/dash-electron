@@ -9,16 +9,35 @@ export function TitleBar({ contextoAtual, ambiente, versao }: TitleBarProps) {
 
   return (
     <div
-      className="h-11 bg-[#32307B] flex items-center pl-3 pr-[140px] gap-2 text-white select-none"
+      className="app-titlebar h-11 bg-[#32307B] flex items-center pl-3 pr-[140px] gap-2 text-white select-none"
       style={{ WebkitAppRegion: 'drag' } as React.CSSProperties}
     >
       {/* Logo */}
-      <div className="w-6 h-6 rounded-md bg-[#DD8100] flex items-center justify-center text-xs font-semibold shrink-0">
-        S
-      </div>
+      {/* Ícone e "pass" usam --accent: laranja no tema claro, laranja Claude no escuro */}
+      <svg width="22" height="22" viewBox="0 0 100 100" fill="none" className="shrink-0" aria-hidden="true">
+        <defs>
+          <linearGradient id="titlebar-bussola-gradient" x1="0" y1="0" x2="100" y2="100">
+            <stop offset="0%" style={{ stopColor: 'var(--accent)' }} />
+            <stop offset="100%" style={{ stopColor: 'var(--accent)', stopOpacity: 0.55 }} />
+          </linearGradient>
+        </defs>
+        <circle
+          cx="50"
+          cy="50"
+          r="45"
+          stroke="url(#titlebar-bussola-gradient)"
+          strokeWidth="8"
+          strokeLinecap="round"
+          strokeDasharray="220 283"
+          transform="rotate(-90 50 50)"
+        />
+        <path d="M50 30 L64 55 L50 70 L36 55 Z" style={{ fill: 'var(--accent)' }} />
+      </svg>
 
       {/* Nome do app + contexto */}
-      <span className="text-sm font-semibold whitespace-nowrap">Solfarma Comercial</span>
+      <span className="text-sm font-semibold whitespace-nowrap tracking-tight">
+        Com<span style={{ color: 'var(--accent)' }}>pass</span>
+      </span>
       {contextoAtual && (
         <>
           <span className="text-white/40 text-sm">—</span>

@@ -1,11 +1,14 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { ClientCampaign, ClientCampaignType, LineProductCampaignType, ManufacturesCampaignType, PaginationType, ParamsCampaignType, ProductCampaign, ProductCampaignType } from "../interfaces/TParamsCampaign";
-import { getCampaignParamsClient, getCampaignParamsLineProducts, getCampaignParamsManufactures, getCampaignParamsProducts } from "../services/campaign.teleseler";
+import { getCampaignParamsClient, getCampaignParamsLineProducts, saveCampaignParamsLineProducts, getCampaignParamsManufactures, getCampaignParamsProducts } from "../services/campaign.teleseler";
 
 
 export function useParamsCampaign(idCampaign: number) {
   const [manufactures, setManufactures] = useState<ManufacturesCampaignType[]>([]);
   const [lineProducts, setLineProducts] = useState<LineProductCampaignType[]>([]);
+  // alterações de linha feitas na tela e ainda não gravadas (só vão pro banco no saveLineProducts)
+  const [pendingLineAdds, setPendingLineAdds] = useState<LineProductCampaignType[]>([]);
+  const [pendingLineRemoves, setPendingLineRemoves] = useState<number[]>([]);
 
   const [products, setProducts] = useState<ProductCampaign[]>([]);
   const [productsList, setProductsList] = useState<ProductCampaign[]>([]);
@@ -120,8 +123,55 @@ export function useParamsCampaign(idCampaign: number) {
   }, []);
 
 
+  // ---------- Linhas de produto (alterações pendentes + gravação) ----------
+  const addLineProduct = useCallback((idProductLine: number, name: string, contem: "S" | "N" = "S") => {
+    setPendingLineAdds((prev) =>
+      prev.some((l) => l.idProductLine === idProductLine)
+        ? prev
+        : [...prev, { idCampaign, idProductLine, name, isValid: contem }]
+    );
+  }, [idCampaign]);
+
+  /** Linha nova pendente: descarta. Linha gravada: marca (ou desmarca) para remover. */
+  const removeLineProduct = useCallback((idProductLine: number) => {
+    if (pendingLineAdds.some((l) => l.idProductLine === idProductLine)) {
+      setPendingLineAdds((prev) => prev.filter((l) => l.idProductLine !== idProductLine));
+      return;
+    }
+    setPendingLineRemoves((prev) =>
+      prev.includes(idProductLine) ? prev.filter((id) => id !== idProductLine) : [...prev, idProductLine]
+    );
+  }, [pendingLineAdds]);
+
+  const hasPendingLineChanges = pendingLineAdds.length > 0 || pendingLineRemoves.length > 0;
+
+  const saveLineProducts = useCallback(async () => {
+    const updated = await saveCampaignParamsLineProducts(
+      idCampaign,
+      pendingLineAdds.map((l) => ({ idProductLine: l.idProductLine, contem: l.isValid === "N" ? "N" as const : "S" as const })),
+      pendingLineRemoves
+    );
+    setLineProducts(updated);
+    setPendingLineAdds([]);
+    setPendingLineRemoves([]);
+  }, [idCampaign, pendingLineAdds, pendingLineRemoves]);
+
+  /** Linhas como aparecem na tela: gravadas (marcando as que vão sair) + novas pendentes. */
+  const lineProductsView = useMemo(() => [
+    ...lineProducts.map((l) => ({
+      ...l,
+      pending: pendingLineRemoves.includes(l.idProductLine) ? ("remove" as const) : undefined,
+    })),
+    ...pendingLineAdds.map((l) => ({ ...l, pending: "add" as const })),
+  ], [lineProducts, pendingLineAdds, pendingLineRemoves]);
+
   return {
     manufactures,
+    lineProductsView,
+    addLineProduct,
+    removeLineProduct,
+    saveLineProducts,
+    hasPendingLineChanges,
     lineProducts,
     products,
     productsList,

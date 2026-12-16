@@ -1,4 +1,6 @@
 /** @type {import('tailwindcss').Config} */
+const { tailwindColorsFor } = require('./theme/claude-dark')
+
 module.exports = {
   content: [
     './src/**/*.{js,ts,jsx,tsx,html}',
@@ -50,23 +52,23 @@ module.exports = {
           },
         },
         general: {
-          orange:     '#fb923c', // grifo da aba ativa (General.tsx)
-          indigo:     '#312e81', // fundo do badge numerado quando a aba está ativa (General.tsx)
-          badgeBg:    '#f3f4f6', // fundo do badge numerado quando a aba está inativa (General.tsx)
-          border:     '#e5e7eb', // borda do nav de abas (General.tsx)
-          textMuted:  '#9ca3af', // texto de aba inativa (General.tsx)
-          textStrong: '#111827', // texto de aba ativa (General.tsx)
+          orange: 'var(--general-orange, #fb923c)', // grifo da aba ativa (General.tsx)
+          indigo: 'var(--general-indigo, #312e81)', // fundo do badge numerado quando a aba está ativa (General.tsx)
+          badgeBg: 'var(--general-badgeBg, #f3f4f6)', // fundo do badge numerado quando a aba está inativa (General.tsx)
+          border: 'var(--general-border, #e5e7eb)', // borda do nav de abas (General.tsx)
+          textMuted: 'var(--general-textMuted, #9ca3af)', // texto de aba inativa (General.tsx)
+          textStrong: 'var(--general-textStrong, #111827)', // texto de aba ativa (General.tsx)
           // FieldSelectComponent (MetaSelectionHeader)
-          labelText:      '#6b6b7a', // label dos selects (ex: "PERÍODO DE COMPETÊNCIA")
-          selectText:     '#1c1c28', // valor selecionado
-          chevron:        '#9a9aab', // seta do select
-          cardBorder:     '#e4e4ec', // borda do card
-          accent:         '#6e5ef2', // grifo superior do card
-          divider:        '#ececf2', // linha divisória entre os selects
-          buttonBorder:   '#dcdce6', // borda do botão "Copiar da competência anterior"
-          buttonActiveBg: '#f1effe', // fundo do botão após copiar
-          buttonText:     '#3d3d52', // texto do botão
-          footerText:     '#8b8b9c', // texto "Lote atual: ..."
+          labelText: 'var(--general-labelText, #6b6b7a)', // label dos selects (ex: "PERÍODO DE COMPETÊNCIA")
+          selectText: 'var(--general-selectText, #1c1c28)', // valor selecionado
+          chevron: 'var(--general-chevron, #9a9aab)', // seta do select
+          cardBorder: 'var(--general-cardBorder, #e4e4ec)', // borda do card
+          accent: 'var(--general-accent, #6e5ef2)', // grifo superior do card
+          divider: 'var(--general-divider, #ececf2)', // linha divisória entre os selects
+          buttonBorder: 'var(--general-buttonBorder, #dcdce6)', // borda do botão "Copiar da competência anterior"
+          buttonActiveBg: 'var(--general-buttonActiveBg, #f1effe)', // fundo do botão após copiar
+          buttonText: 'var(--general-buttonText, #3d3d52)', // texto do botão
+          footerText: 'var(--general-footerText, #8b8b9c)', // texto "Lote atual: ..."
         },
          other: {
           bg:          'var(--other-bg)',
@@ -88,6 +90,10 @@ module.exports = {
          
         }
       },
+      // Cores fixas do Tailwind passam por variáveis CSS (ver theme/claude-dark.js)
+      backgroundColor: tailwindColorsFor('bg'),
+      textColor: tailwindColorsFor('text'),
+      borderColor: tailwindColorsFor('border'),
       keyframes:{
         shimmer:{
           "100%": {transform: "translateX(100%)"}

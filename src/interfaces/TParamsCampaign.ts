@@ -28,7 +28,8 @@ export type LineProductCampaignType = {
     idCampaign: number,
 	idProductLine:number,
 	name: string,
-	isValid: boolean
+	/** 'S' = contém, 'N' = não contém */
+	isValid: string
 }
 
 export type ProductCampaign = {

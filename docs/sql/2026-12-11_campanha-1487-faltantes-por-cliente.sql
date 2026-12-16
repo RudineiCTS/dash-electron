@@ -5,8 +5,10 @@
    devolve, para UMA pessoa do televendas, os clientes dela que ainda podem positivar e quantas/quais marcas
    faltam (Advil, Corega, Eno, Sonrisal), avulso ou pelo combo 6887, líquido de devolução.
 
-   Quem são "os clientes da pessoa":
-     clientes do painel (sem Grandes Contas) que tiveram pedido do televendas DIGITADO POR ELA no trimestre.
+   Quem são "os clientes da pessoa" (sempre do painel da campanha, sem Grandes Contas):
+     - os da CARTEIRA DELA (tblComissaoVendasClienteTelevendas, cenário @IDCenarioCarteira), com ou sem pedido;
+     - os SEM CARTEIRA (de ninguém no cenário) que tiveram pedido do televendas DIGITADO POR ELA no trimestre.
+     Cliente da carteira de outra pessoa não aparece.
      As marcas compradas contam com pedido de qualquer digitador (o mix é do CNPJ, como na apuração),
      mas quem leva o CNPJ é quem digitar o pedido que completar a 4ª marca, faturado em dezembro.
 
@@ -41,10 +43,23 @@ DECLARE @UsuarioDigitador VARCHAR(100) = (
 -- (só no SSMS) IF OBJECT_ID('tempdb..#tmpMarcaCliente1487') IS NOT NULL DROP TABLE #tmpMarcaCliente1487
 -- (só no SSMS) IF OBJECT_ID('tempdb..#tmpClienteMarca1487') IS NOT NULL DROP TABLE #tmpClienteMarca1487
 
-/* 1. clientes com pedido do televendas DIGITADO PELA PESSOA no trimestre (poucos: filtra a pessoa primeiro) */
-SELECT DISTINCT
-    tblConVen.IDPessoaCliente AS IDCliente
+DECLARE @IDCenarioCarteira INT = 108 /* AJUSTAR: cenário da carteira do televendas (tblComissaoVendasClienteTelevendas) */
+
+/* 1. candidatos: carteira DA PESSOA + clientes SEM CARTEIRA que tiveram pedido do televendas digitado por ela no trimestre
+      (cliente da carteira de outra pessoa não aparece, mesmo que ela tenha digitado pedido para ele) */
+SELECT
+    tblCliTel.IDCliente
 INTO #tmpCandidatos1487
+FROM
+    GS300GP.dbo.tblComissaoVendasClienteTelevendas AS tblCliTel WITH (NOLOCK)
+WHERE
+    tblCliTel.IDComissaoVendasCenario = @IDCenarioCarteira AND
+    tblCliTel.IDPessoaTelevendas = @IDPessoaTelevendas
+
+UNION
+
+SELECT
+    tblConVen.IDPessoaCliente AS IDCliente
 FROM
     GS300BI.dbo.tblConsolidacaoVendas AS tblConVen WITH (NOLOCK)
 WHERE
@@ -55,6 +70,13 @@ WHERE
     (
         tblConVen.IDOrigem = 1 /* TELEVENDAS */
         OR (tblConVen.IDOrigem = 2 AND tblConVen.IDOrigemTipo = 87)
+    ) AND
+    NOT EXISTS (
+        SELECT 1
+        FROM GS300GP.dbo.tblComissaoVendasClienteTelevendas AS tblCliTel WITH (NOLOCK)
+        WHERE
+            tblCliTel.IDComissaoVendasCenario = @IDCenarioCarteira AND
+            tblCliTel.IDCliente = tblConVen.IDPessoaCliente
     )
 
 /* 2. desses, só os do painel da campanha, sem Grandes Contas */

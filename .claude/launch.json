@@ -12,6 +12,12 @@
       "runtimeExecutable": "npm",
       "runtimeArgs": ["run", "web:dev"],
       "port": 5174
+    },
+    {
+      "name": "cadastro-usuarios",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["C:/www/cadastro-usuarios-totvs/server.js"],
+      "port": 3010
     }
   ]
 }

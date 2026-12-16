@@ -1,61 +1,90 @@
 @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700&display=swap');
 @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap');
 
+@import './theme-claude-dark.css';
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-/* ── Tema escuro (padrão) ─────────────────────────── */
+/* ── Tema escuro: paleta Claude Code dark ─────────────
+   Cores fixas do Tailwind (bg-white, gray-*, red-*...) são trocadas em
+   theme-claude-dark.css, gerado por `node theme/build-dark-css.js`. */
 :root,
 :root[data-theme='dark'] {
-  --gh-bg: #0d1117;
-  --gh-bg-card: #161b22;
-  --gh-bg-hover: #21262d;
-  --gh-bg-focus: #2ecb73;
-  --gh-text: #e6edf3;
-  --gh-text-muted: #8b949e;
-  --gh-text-link: #58a6ff;
-  --gh-text-linkAlt: #2ecb73;
-  --gh-border: #30363d;
-  --gh-btn-green: #238636;
-  --gh-btn-green-hover: #2ea043;
-  --gh-btn-dark: #21262d;
+  color-scheme: dark;
+  --gh-bg: #262624;
+  --gh-bg-card: #30302e;
+  --gh-bg-hover: #3a3936;
+  --gh-bg-focus: #d97757;
+  --gh-text: #faf9f5;
+  --gh-text-muted: #9c9a92;
+  --gh-text-link: #e8a48c;
+  --gh-text-linkAlt: #d97757;
+  --gh-border: #3e3d39;
+  --gh-btn-green: #d97757;
+  --gh-btn-green-hover: #c6613f;
+  --gh-btn-dark: #3a3936;
 
-  --other-bg: #0d1117;
-  --other-surface: #161b22;
-  --other-card: #10171f;
-  --other-border: rgba(255, 255, 255, 0.07);
-  --other-text: #ffffff;
-  --other-muted: #8b949e;
-  --other-green: #3fb950;
-  --other-green-dark: #1a2e1a;
-  --other-badge: #21262d;
+  --other-bg: #262624;
+  --other-surface: #30302e;
+  --other-card: #30302e;
+  --other-border: #3e3d39;
+  --other-text: #faf9f5;
+  --other-muted: #9c9a92;
+  --other-green: #d97757;
+  --other-green-dark: #4a3129;
+  --other-badge: #3a3936;
 
-  --panel-bg: #0d1117;
-  --panel-border: rgba(63, 185, 80, 0.4);
-  --input-bg: #161b22;
-  --input-border: rgba(255, 255, 255, 0.07);
-  --input-border-focus: rgba(255, 255, 255, 0.2);
-  --input-text: #ffffff;
-  --input-placeholder: #6e7681;
-  --text-strong: #ffffff;
-  --text-faint: rgba(255, 255, 255, 0.4);
-  --accent: #3fb950;
-  --accent-strong: #3fb950;
-  --accent-strong-text: #0d1117;
-  --tab-active-bg: rgba(63, 185, 80, 0.15);
-  --tab-active-text: #3fb950;
-  --btn-secondary-border: rgba(255, 255, 255, 0.15);
-  --btn-secondary-text: #c9d1d9;
-  --btn-secondary-hover-bg: rgba(255, 255, 255, 0.05);
-  --scrollbar-thumb: #0d1117;
-  --blue-seconday: #f5921e;
-  --orange-seconday: #f5921e;
-  
+  --panel-bg: #30302e;
+  --panel-border: #3e3d39;
+  --input-bg: #262624;
+  --input-border: #3e3d39;
+  --input-border-focus: #d97757;
+  --input-text: #faf9f5;
+  --input-placeholder: #73726c;
+  --text-strong: #faf9f5;
+  --text-faint: rgba(250, 249, 245, 0.4);
+  --accent: #d97757;
+  --accent-strong: #d97757;
+  --accent-strong-text: #ffffff;
+  --tab-active-bg: #d97757;
+  --tab-active-text: #ffffff;
+  --btn-secondary-border: #4a4944;
+  --btn-secondary-text: #e5e3da;
+  --btn-secondary-hover-bg: #3a3936;
+  --scrollbar-thumb: #4a4944;
+  --bg-alternative: #2b2a28;
+  --blue-seconday: #d97757;
+  --orange-seconday: #d97757;
+
+  --general-orange: #d97757;
+  --general-indigo: #d97757;
+  --general-badgeBg: #3a3936;
+  --general-border: #3e3d39;
+  --general-textMuted: #9c9a92;
+  --general-textStrong: #faf9f5;
+  --general-labelText: #9c9a92;
+  --general-selectText: #faf9f5;
+  --general-chevron: #73726c;
+  --general-cardBorder: #3e3d39;
+  --general-accent: #d97757;
+  --general-divider: #3e3d39;
+  --general-buttonBorder: #4a4944;
+  --general-buttonActiveBg: #4a3129;
+  --general-buttonText: #e5e3da;
+  --general-footerText: #73726c;
+
+  --menu-item-text: #c2c0b6;
+  --menu-item-hover: #33322f;
+  --menu-active-bg: #3d3c38;
+  --menu-active-text: #faf9f5;
+  --menu-active-icon: #d97757;
 }
 
 /* ── Tema claro ───────────────────────────────────── */
 :root[data-theme='light'] {
+  color-scheme: light;
   --gh-bg: #eef1f6;
   --gh-bg-card: #ffffff;
   --gh-bg-hover: #f1f2f6;
@@ -100,6 +129,12 @@
   --bg-alternative: #f7f8fc;
   --blue-seconday: #32307B;
   --orange-seconday: #f5921e;
+
+  --menu-item-text: #5c5c74;
+  --menu-item-hover: #EEF0FB;
+  --menu-active-bg: #d9ddf6;
+  --menu-active-text: #32307B;
+  --menu-active-icon: #32307B;
 }
 
 body {
@@ -136,4 +171,9 @@ html, body, #root {
 
 ::-webkit-scrollbar-thumb:hover {
   background: #666;
+}
+/* Title bar (React) no tema escuro: superfície da sidebar do Claude */
+:root[data-theme='dark'] .app-titlebar {
+  background-color: #1f1e1d;
+  border-bottom: 1px solid #3e3d39;
 }

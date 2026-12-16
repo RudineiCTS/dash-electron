@@ -159,6 +159,8 @@ export interface ExclusivaPedido {
   dataFaturamento: string | null
   /** Este pré-pedido foi o que positivou o cliente no mês. */
   positivou: boolean
+  /** TELEVENDAS (pré-pedido) ou BEES (pedido sem pré-pedido). */
+  canal?: 'TELEVENDAS' | 'BEES'
 }
 
 export async function getExclusivasPedidos(

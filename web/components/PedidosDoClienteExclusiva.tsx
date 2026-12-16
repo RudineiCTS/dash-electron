@@ -60,7 +60,15 @@ export function PedidosDoClienteExclusiva({ referencia, idPessoaCliente, industr
         <tbody>
           {ordenadas.map((p) => (
             <tr key={`${p.idPrePedido}-${p.idPedido}`} className="border-t border-github-border">
-              <td className="py-1.5 pl-3 font-medium">{p.idPrePedido ?? '-'}</td>
+              <td className="py-1.5 pl-3 font-medium">
+                {p.canal === 'BEES' ? (
+                  <span className="inline-block whitespace-nowrap rounded bg-[#D9822B]/15 px-1.5 text-[11px] font-medium text-[#D9822B]" title="Pedido do BEES (sem pré-pedido)">
+                    BEES
+                  </span>
+                ) : (
+                  p.idPrePedido ?? '-'
+                )}
+              </td>
               <td className="max-w-[14rem] truncate px-2 py-1.5" title={p.idPedido ?? ''}>
                 {p.idPedido ?? '-'}
               </td>

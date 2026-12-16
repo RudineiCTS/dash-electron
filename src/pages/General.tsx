@@ -1,5 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
-import { Menu, X } from "lucide-react";
+import { useMemo, useState } from "react";
 import dayjs from "dayjs";
 import "dayjs/locale/pt-br";
 import MetaSelectionHeader from "../components/FieldSelectComponent";
@@ -13,9 +12,11 @@ import { ConsultaMetasKpi } from "../components/ContentGeneral/ConsultaMetasKpi"
 import { TimeTelevendasPainel } from "../components/ContentGeneral/TimeTelevendasPainel";
 import { capturaMesEscolhido, competenciaAtual } from "../utils/gerarMeses";
 import { ResumoMetasTelevendas } from "../interfaces/ResumoMetaTotalizador";
-import { SideBar } from "../components/SideBar";
-import { KpiItem, KpiSideBarPanel } from "../components/ContentGeneral/SharedGeneral/KpiSideBarPanel";
+import { KpiItem } from "../components/ContentGeneral/SharedGeneral/KpiSideBarPanel";
+import { RodapeIndicadoresKpi } from "../components/ContentGeneral/SharedGeneral/RodapeIndicadoresKpi";
 import { ParametrosMetaKpi } from "../components/ContentGeneral/ParametrosMetaKpi";
+import { ComissaoVendasKpi } from "../interfaces/ComissaoVendasKpi";
+import { ConferenciaPainel } from "../components/ContentGeneral/Conferencia/ConferenciaPainel";
 import { ModalDetalheKpi, SIDEBAR_PARA_SECAO_KPI } from "../components/ContentGeneral/SharedGeneral/ModalDetalheKpi";
 import { usePermissoes } from "../hook/usePermissoes";
 
@@ -32,7 +33,7 @@ export const META_TABS: TabItem[] = [
   { id: 4, label: "Comissão KPI" },
   { id: 5, label: "Time televendas" },
   { id: 6, label: "Supervisor / Gerente" },
-  { id: 7, label: "Histórico" },
+  { id: 7, label: "Conferência" },
 ];
 
 export function General(){
@@ -57,21 +58,12 @@ function GeneralContent(){
     const [tipoPessoa, setTipoPessoa] = useState<string>("SAC");
     const [linhasImportadas, setLinhasImportadas] = useState<LinhaPreview[]>([]);
     const [cenarioSelecionado, setCenarioSelecionado] = useState<Cenario | null>(null);
-    const [kpiSelecionadoId, setKpiSelecionadoId] = useState<number | null>(null);
+    const [kpiSelecionado, setKpiSelecionado] = useState<ComissaoVendasKpi | null>(null);
     const [buscaKpi, setBuscaKpi] = useState<string>("");
     const [reloadTokenKpi, setReloadTokenKpi] = useState(0);
     const [modalKpiAberto, setModalKpiAberto] = useState(false);
     const [secaoModalKpi, setSecaoModalKpi] = useState<string | null>(null);
-    const [mobileOpen, setMobileOpen] = useState(false);
     const { scenarios, loading, error, copying, copyError, copyScenario, refetch } = useCommissionScenario();
-
-    // fecha o menu hambúrguer com Esc
-    useEffect(() => {
-        if (!mobileOpen) return;
-        const onKey = (e: KeyboardEvent) => e.key === "Escape" && setMobileOpen(false);
-        window.addEventListener("keydown", onKey);
-        return () => window.removeEventListener("keydown", onKey);
-    }, [mobileOpen]);
 
     const cenarios: Cenario[] = useMemo(
         () =>
@@ -123,7 +115,7 @@ function GeneralContent(){
         setDataCompetencia(cenarioSelecionado?.dataFim ?? null)
     };
     const handleSelecionarKpiSidebar = (item: KpiItem) => {
-        if (kpiSelecionadoId == null) return;
+        if (kpiSelecionado == null) return;
         setSecaoModalKpi(SIDEBAR_PARA_SECAO_KPI[item.label] ?? null);
         setModalKpiAberto(true);
     };
@@ -131,46 +123,7 @@ function GeneralContent(){
     return (
         <>
         <div className="flex w-full h-full ">
-        {mobileOpen && (
-            <div
-                className="fixed inset-0 bg-black/60 z-40"
-                onClick={() => setMobileOpen(false)}
-            />
-        )}
-        <SideBar
-         isMenuDefault={false}
-         switchCampaign={()=>{}}
-         className={`flex flex-col bg-other-card w-72 h-screen overflow-y-auto fixed top-0 left-0 z-50 shadow-xl transition-transform duration-200 ${
-            mobileOpen ? "translate-x-0" : "-translate-x-full"
-         }`}
-        >
-            <button
-                type="button"
-                onClick={() => setMobileOpen(false)}
-                className="self-end m-3 mb-0 p-1.5 rounded-lg text-other-muted hover:bg-other-hoverbg cursor-pointer"
-                aria-label="Fechar menu"
-            >
-                <X size={20} />
-            </button>
-            <KpiSideBarPanel
-                subtitulo={`Campanha ${tipoPessoa} · ${competencia}`}
-                buscaHabilitada={tabSelect.id === 4}
-                onSelecionarKpi={(item) => {
-                    setMobileOpen(false);
-                    handleSelecionarKpiSidebar(item);
-                }}
-            />
-        </SideBar>
         <div className="flex flex-col w-full min-w-0">
-            <button
-                type="button"
-                onClick={() => setMobileOpen(true)}
-                className="self-start flex items-center gap-2 m-2 px-3 py-2 rounded-lg text-sm font-semibold text-general-textStrong hover:bg-general-badgeBg cursor-pointer"
-                aria-label="Abrir menu de indicadores"
-            >
-                <Menu size={22} />
-                Indicadores
-            </button>
             <HeaderComponent
                 title="Parametrização "
                 subTitle="Cadastro de metas Televendas"
@@ -257,27 +210,38 @@ function GeneralContent(){
                             dataFim={dataCometencia}
                             busca={buscaKpi}
                             reloadToken={reloadTokenKpi}
-                            onSelecionarKpi={setKpiSelecionadoId}
+                            onSelecionarKpi={setKpiSelecionado}
                         />
                     ): tabSelect.id === 5 ?(
                         <TimeTelevendasPainel dataFim={dataCometencia} competencia={competencia} />
+                    ): tabSelect.id === 7 ?(
+                        <ConferenciaPainel periodoId={idPeriodoDaCompetencia} competencia={competencia} />
                     ):(<></>)
                 }
 
-                <RodapeMetas
-                    cenarios={scenarios}
-                    // cenário escolhido em "Copiar cenário"; sem ele, o período da competência do topo
-                    periodoSugeridoId={cenarioSelecionado?.idPeridoCompetencia ?? idPeriodoDaCompetencia}
-                    cenarioSugeridoId={cenarioSelecionado?.id ?? cenarioDaCompetencia}
-                    onMetasImportadas={refetch}
-                />
+                {tabSelect.id === 4 ? (
+                    // na aba Comissão KPI o rodapé dá acesso aos indicadores do KPI selecionado
+                    <RodapeIndicadoresKpi
+                        subtitulo={`Campanha ${tipoPessoa} · ${competencia}`}
+                        kpiSelecionado={kpiSelecionado}
+                        onSelecionarIndicador={handleSelecionarKpiSidebar}
+                    />
+                ) : (
+                    <RodapeMetas
+                        cenarios={scenarios}
+                        // cenário escolhido em "Copiar cenário"; sem ele, o período da competência do topo
+                        periodoSugeridoId={cenarioSelecionado?.idPeridoCompetencia ?? idPeriodoDaCompetencia}
+                        cenarioSugeridoId={cenarioSelecionado?.id ?? cenarioDaCompetencia}
+                        onMetasImportadas={refetch}
+                    />
+                )}
             </div>
             </div>
         </div>
         <ModalDetalheKpi
         // modalKpiAberto, kpiSelecionadoId
             aberto={modalKpiAberto}
-            idComissaoVendasKpi={kpiSelecionadoId}
+            idComissaoVendasKpi={kpiSelecionado?.idComissaoVendasKpi ?? null}
             secaoInicial={secaoModalKpi}
             onFechar={() => setModalKpiAberto(false)}
         />

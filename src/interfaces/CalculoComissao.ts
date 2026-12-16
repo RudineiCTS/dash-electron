@@ -28,6 +28,7 @@ export interface CalculoComissaoLinha {
   valorApurado: number;
   valorMeta: number;
   realizado: number;
+  logCalculo?: string | null;
   dataCalculo: string | null;
   idMeta: number | null;
 }

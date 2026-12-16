@@ -114,3 +114,37 @@ export async function getCampaignParamsClient({idCampaign ,pagination, signal, i
         return response.data
     }
 }
+/** Vincula uma linha de produto à campanha. contem: 'S' inclui, 'N' exclui. Devolve a lista atualizada. */
+export async function addCampaignParamsLineProduct(idCampaign:number, idProductLine:number, contem: 'S' | 'N' = 'S'):Promise<LineProductCampaignType[]>{
+    const response = await apiParams.post<LineProductCampaignType[]>(
+        `linha/${idCampaign}`,
+        { idProductLine, contem }
+    );
+    return response.data
+}
+
+/** Remove o vínculo da linha de produto com a campanha. Devolve a lista atualizada. */
+export async function removeCampaignParamsLineProduct(idCampaign:number, idProductLine:number):Promise<LineProductCampaignType[]>{
+    const response = await apiParams.delete<LineProductCampaignType[]>(
+        `linha/${idCampaign}/${idProductLine}`
+    );
+    return response.data
+}
+
+/** Grava de uma vez as linhas incluídas e removidas na tela. Devolve a lista atualizada. */
+export async function saveCampaignParamsLineProducts(
+    idCampaign:number,
+    adicionar:{ idProductLine:number, contem:'S' | 'N' }[],
+    remover:number[]
+):Promise<LineProductCampaignType[]>{
+    const response = await apiParams.put<LineProductCampaignType[]>(
+        `linha/${idCampaign}`,
+        { adicionar, remover }
+    );
+    return response.data
+}
+
+/** Recalcula a campanha de televendas (executa uspUsuCalculaCampanhaTelevendas). */
+export async function calculateCampaignTelesales(idCampaign:number):Promise<void>{
+    await api.post(`campanha-televendas/${idCampaign}/calcular`);
+}

@@ -24,8 +24,9 @@ export interface SideBarProps{
     className?:string,
     children?: ReactNode
 }
-const styleButton = 'flex items-center gap-3 px-3 py-2 rounded-xl  mx-1 text-sm font-medium text-[#5c5c74] cursor-pointer transition-colors hover:bg-[#EEF0FB]';
-const styleButtonActive = 'relative flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-azul bg-[#d9ddf6]'
+// Cores do menu vêm de --menu-* (src/index.css), uma por tema
+const styleButton = 'flex items-center gap-3 px-3 py-2 rounded-xl mx-1 text-sm font-medium text-[color:var(--menu-item-text)] cursor-pointer transition-colors hover:bg-[color:var(--menu-item-hover)]';
+const styleButtonActive = 'relative flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-[color:var(--menu-active-text)] bg-[color:var(--menu-active-bg)]'
 export function SideBar({options,className,isMenuDefault,children,switchCampaign,optionActive }:SideBarProps){
     const { podeAcessar } = usePermissoes();
     function handleSelectOption(e:number){
@@ -49,28 +50,28 @@ export function SideBar({options,className,isMenuDefault,children,switchCampaign
                             {optionActive === 2 ? (
                             <div className='flex flex-col gap-2'>
                                 <NavLink
-                                    className={({ isActive }) =>`${styleButton}${isActive ?  styleButtonActive : ''}`}
+                                    className={({ isActive }) =>isActive ? styleButtonActive : styleButton}
                                     to={"farma"}
                                 >
-                                    <FiGrid className="w-[17px] h-[17px] shrink-0 opacity-70 group-[.active]:opacity-100 group-[.active]:text-azul"/>
+                                    <FiGrid className="w-[17px] h-[17px] shrink-0 opacity-70 group-[.active]:opacity-100 group-[.active]:text-[color:var(--menu-active-icon)]"/>
                                         Início
                                 </NavLink>
                                 <NavLink
-                                    className={({ isActive }) =>`${styleButton}${isActive ?  styleButtonActive : ''}`}
+                                    className={({ isActive }) =>isActive ? styleButtonActive : styleButton}
                                     to={"farma/inserir-campanha-dinamica"}
                                 >
                                     <FiPlusSquare className="w-[17px] h-[17px] shrink-0"/>
                                         Inserir campanha dinâmica
                                 </NavLink>
                                 <NavLink
-                                    className={({ isActive }) =>`${styleButton}${isActive ?  styleButtonActive : ''}`}
+                                    className={({ isActive }) =>isActive ? styleButtonActive : styleButton}
                                     to={"farma/campanhas-mes"}
                                 >
                                     <FiList className="w-[17px] h-[17px] shrink-0"/>
                                         Campanhas do mês
                                 </NavLink>
                                 <NavLink
-                                    className={({ isActive }) =>`${styleButton}${isActive ?  styleButtonActive : ''}`}
+                                    className={({ isActive }) =>isActive ? styleButtonActive : styleButton}
                                     to={"farma/validacao-campanhas"}
                                 >
                                     <FiCheckSquare className="w-[17px] h-[17px] shrink-0"/>
@@ -80,18 +81,18 @@ export function SideBar({options,className,isMenuDefault,children,switchCampaign
                             ) : (
                             <div className=''>
                                  <NavLink 
-                                    className={({ isActive }) =>`${styleButton}${isActive ?  styleButtonActive : ''}`}                            
+                                    className={({ isActive }) =>isActive ? styleButtonActive : styleButton}                            
                                     to={"menu"}
                                 >
-                                    <FiGrid className="w-[17px] h-[17px] shrink-0 opacity-70 group-[.active]:opacity-100 group-[.active]:text-azul"/>
+                                    <FiGrid className="w-[17px] h-[17px] shrink-0 opacity-70 group-[.active]:opacity-100 group-[.active]:text-[color:var(--menu-active-icon)]"/>
                                         Início
                                 </NavLink>
                                 {podeAcessar("campaigns") && (
                                 <NavLink 
-                                    className={({ isActive }) =>`${styleButton}${isActive ?  styleButtonActive : ''}`}                            
+                                    className={({ isActive }) =>isActive ? styleButtonActive : styleButton}                            
                                     to={"campaigns"}
                                 >
-                                    <FiActivity className="w-[17px] h-[17px] shrink-0 opacity-70 group-[.active]:opacity-100 group-[.active]:text-azul"/>
+                                    <FiActivity className="w-[17px] h-[17px] shrink-0 opacity-70 group-[.active]:opacity-100 group-[.active]:text-[color:var(--menu-active-icon)]"/>
                                         Campanhas Rodando                                                                
                                 </NavLink>
                                 )}
