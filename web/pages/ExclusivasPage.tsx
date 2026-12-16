@@ -150,6 +150,8 @@ export function ExclusivasPainel({ idPessoa, ehGestor, carregandoGestor = false,
           largura: 34,
           valor: (c) => (c.positivou ? 'Positivado' : c.positivadoPorOutro ? `Positivado por outro operador Exclusivo ${industriaEmTexto(c.industria)}` : 'Sem positivação'),
         },
+        { titulo: 'Canal da positivação', largura: 18, valor: (c) => (c.positivou ? (c.canalPositivacao === 'BEES' ? 'BEES' : 'Televendas') : '') },
+        { titulo: 'Venda BEES', tipo: 'moeda', largura: 14, valor: (c) => c.totalVendaBees ?? 0 },
       ],
     })
   }
@@ -306,6 +308,19 @@ export function ExclusivasPainel({ idPessoa, ehGestor, carregandoGestor = false,
                     {r.positivados.toLocaleString('pt-BR')}
                     <span className="ml-1 text-xs font-normal text-github-text-muted">positivados</span>
                   </p>
+                  {/* legenda por canal: só aparece quando houve BEES na indústria */}
+                  {(r.positivadosBees ?? 0) > 0 && (
+                    <p className="mt-1 flex items-center gap-2 text-[11px] text-github-text-muted" title="Clientes positivados por canal">
+                      <span className="inline-flex items-center gap-1">
+                        <span className="h-2 w-2 rounded-full bg-[#639922]" aria-hidden="true" />
+                        {(r.positivadosTelevendas ?? r.positivados - (r.positivadosBees ?? 0)).toLocaleString('pt-BR')} televendas
+                      </span>
+                      <span className="inline-flex items-center gap-1">
+                        <span className="h-2 w-2 rounded-full bg-[#D9822B]" aria-hidden="true" />
+                        {(r.positivadosBees ?? 0).toLocaleString('pt-BR')} BEES
+                      </span>
+                    </p>
+                  )}
                   {/* a linha aparece sempre (cinza quando é 0) para os cards ficarem do mesmo tamanho */}
                   {(
                     <p
@@ -328,6 +343,13 @@ export function ExclusivasPainel({ idPessoa, ehGestor, carregandoGestor = false,
                     {formatCurrency(r.totalVenda)}
                     {ehGestor && <> · {r.operadores} {r.operadores === 1 ? 'operador' : 'operadores'}</>}
                   </p>
+                  {/* valor total por canal: só aparece quando houve venda BEES na indústria */}
+                  {(r.totalVendaBees ?? 0) > 0 && (
+                    <p className="mt-0.5 text-[11px] text-github-text-muted" title="Venda líquida por canal (somam o total acima)">
+                      <span className="whitespace-nowrap"><span className="text-[#639922]">{formatCurrency(r.totalVendaTelevendas ?? r.totalVenda - (r.totalVendaBees ?? 0))}</span> televendas</span> ·{' '}
+                      <span className="whitespace-nowrap"><span className="text-[#D9822B]">{formatCurrency(r.totalVendaBees ?? 0)}</span> BEES</span>
+                    </p>
+                  )}
                 </button>
               </li>
             )
@@ -431,6 +453,16 @@ export function ExclusivasPainel({ idPessoa, ehGestor, carregandoGestor = false,
                                   ? `Positivado por outro operador Exclusivo ${industriaEmTexto(c.industria)}`
                                   : 'Sem positivação'}
                             </span>
+                            {c.positivou && c.canalPositivacao && (
+                              <span
+                                className={`ml-1 inline-block rounded px-1.5 text-[11px] font-medium leading-tight ${
+                                  c.canalPositivacao === 'BEES' ? 'bg-[#D9822B]/15 text-[#D9822B]' : 'bg-github-bg-hover text-github-text-muted'
+                                }`}
+                                title={c.canalPositivacao === 'BEES' ? 'Positivado por um pedido do BEES' : 'Positivado por um pré-pedido do televendas'}
+                              >
+                                {c.canalPositivacao === 'BEES' ? 'BEES' : 'Televendas'}
+                              </span>
+                            )}
                           </td>
                         </tr>
                         {aberta && (

@@ -12,6 +12,12 @@ export interface ExclusivaResumo {
   /** Prêmio da indústria no mês pelas faixas de premiação (positivados x valor da faixa). 0 = sem faixa de valor por cliente. */
   valorPremio: number
   totalVenda: number
+  /** Positivados por canal (somam `positivados`). */
+  positivadosTelevendas?: number
+  positivadosBees?: number
+  /** Venda líquida por canal (somam `totalVenda`). */
+  totalVendaTelevendas?: number
+  totalVendaBees?: number
   geradoEm: string | null
 }
 
@@ -31,6 +37,10 @@ export interface ExclusivaCliente {
   positivou: boolean
   /** Este operador não positivou, mas outro operador da mesma indústria já tinha positivado o cliente. */
   positivadoPorOutro: boolean
+  /** Canal do pedido que positivou (TELEVENDAS ou BEES); null se este operador não positivou. */
+  canalPositivacao?: 'TELEVENDAS' | 'BEES' | null
+  /** Parte da venda líquida que veio do BEES. */
+  totalVendaBees?: number
 }
 
 /** Carteira de uma indústria exclusiva no mês (GET /api/exclusivas/carteira/resumo). */
