@@ -1,3 +1,4 @@
+import { isAxiosError } from 'axios'
 import { api } from '@shared/services/api'
 
 /** Totais de uma indústria no mês (GET /api/exclusivas/resumo). */
@@ -18,6 +19,9 @@ export interface ExclusivaResumo {
   /** Venda líquida por canal (somam `totalVenda`). */
   totalVendaTelevendas?: number
   totalVendaBees?: number
+  /** Parte que veio de lançamentos manuais (já incluída nos totais e no lado televendas). */
+  positivadosManual?: number
+  totalVendaManual?: number
   geradoEm: string | null
 }
 
@@ -38,7 +42,7 @@ export interface ExclusivaCliente {
   /** Este operador não positivou, mas outro operador da mesma indústria já tinha positivado o cliente. */
   positivadoPorOutro: boolean
   /** Canal do pedido que positivou (TELEVENDAS ou BEES); null se este operador não positivou. */
-  canalPositivacao?: 'TELEVENDAS' | 'BEES' | null
+  canalPositivacao?: 'TELEVENDAS' | 'BEES' | 'MANUAL' | null
   /** Parte da venda líquida que veio do BEES. */
   totalVendaBees?: number
 }
@@ -169,8 +173,8 @@ export interface ExclusivaPedido {
   dataFaturamento: string | null
   /** Este pré-pedido foi o que positivou o cliente no mês. */
   positivou: boolean
-  /** TELEVENDAS (pré-pedido) ou BEES (pedido sem pré-pedido). */
-  canal?: 'TELEVENDAS' | 'BEES'
+  /** TELEVENDAS (pré-pedido), BEES (pedido sem pré-pedido) ou MANUAL (lançamento manual). */
+  canal?: 'TELEVENDAS' | 'BEES' | 'MANUAL'
 }
 
 export async function getExclusivasPedidos(
@@ -218,4 +222,90 @@ export async function getExclusivasClientes(
     signal,
   })
   return response.data
+}
+
+/** Lançamento manual: pedido e cliente que contam no resultado de uma indústria (GET /api/exclusivas/lancamentos). */
+export interface ExclusivaLancamento {
+  id: number
+  dataReferencia: string
+  industria: string
+  idPessoaTelevendas: number
+  digitador: string | null
+  idPessoaCliente: number
+  razaoSocial: string | null
+  idPedido: string
+  venda: number
+  devolucao: number
+  totalVenda: number
+  dataFaturamento: string
+  observacao: string | null
+  dataCadastro: string | null
+  /** false quando a carga diária passou a trazer o mesmo pedido (deixa de contar para não somar duas vezes). */
+  contando: boolean
+  /** Foi este lançamento que positivou o cliente na indústria no mês. */
+  positivou: boolean
+}
+
+export interface ExclusivaLancamentoNovo {
+  referencia: string
+  industria: string
+  idPessoaTelevendas: number
+  idPessoaCliente: number
+  idPedido: string
+  venda: number
+  devolucao: number
+  dataFaturamento: string
+  observacao: string | null
+}
+
+export interface OperadorIndustria {
+  idPessoaTelevendas: number
+  digitador: string | null
+}
+
+/** Mensagem da API: 422 vem como { erro, detalhes }. */
+function erroDaApi(e: unknown, padrao: string): Error {
+  if (isAxiosError(e)) {
+    const dados = e.response?.data as { erro?: string; detalhes?: string[] } | undefined
+    if (dados?.erro) return new Error(dados.detalhes?.length ? `${dados.erro} ${dados.detalhes.join(' ')}` : dados.erro)
+  }
+  return new Error(padrao)
+}
+
+export async function getLancamentos(referencia: string, industria: string, signal?: AbortSignal): Promise<ExclusivaLancamento[]> {
+  const response = await api.get<ExclusivaLancamento[]>('exclusivas/lancamentos', { params: { referencia, industria }, signal })
+  return response.data
+}
+
+export async function getOperadoresIndustria(referencia: string, industria: string, signal?: AbortSignal): Promise<OperadorIndustria[]> {
+  const response = await api.get<OperadorIndustria[]>('exclusivas/lancamentos/operadores', { params: { referencia, industria }, signal })
+  return response.data
+}
+
+/** Nome do cliente pelo código; null se não existe. */
+export async function getNomeCliente(idPessoaCliente: number): Promise<string | null> {
+  try {
+    const response = await api.get<{ nome: string }>(`exclusivas/lancamentos/cliente/${idPessoaCliente}`)
+    return response.data.nome
+  } catch (e) {
+    if (isAxiosError(e) && e.response?.status === 404) return null
+    throw erroDaApi(e, 'Erro ao buscar o cliente.')
+  }
+}
+
+export async function incluirLancamento(dto: ExclusivaLancamentoNovo): Promise<ExclusivaLancamento> {
+  try {
+    const response = await api.post<ExclusivaLancamento>('exclusivas/lancamentos', dto)
+    return response.data
+  } catch (e) {
+    throw erroDaApi(e, 'Erro ao salvar o lançamento.')
+  }
+}
+
+export async function excluirLancamento(id: number): Promise<void> {
+  try {
+    await api.delete(`exclusivas/lancamentos/${id}`)
+  } catch (e) {
+    throw erroDaApi(e, 'Erro ao excluir o lançamento.')
+  }
 }

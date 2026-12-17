@@ -2,9 +2,10 @@ import { Fragment, useMemo, useState } from 'react'
 import { useOrdenacao } from '../lib/ordenar'
 import { ThOrdenavel } from '../components/ThOrdenavel'
 import dayjs from 'dayjs'
-import { ChevronDown, ChevronRight, Download, Search } from 'lucide-react'
+import { ChevronDown, ChevronRight, Download, PenLine, Search } from 'lucide-react'
 import { PERMITIR_TROCA_USUARIO, useUsuario } from '../auth/UsuarioContext'
 import { useGestor } from '../auth/useGestor'
+import { LancamentosManuaisExclusiva } from '../components/LancamentosManuaisExclusiva'
 import { PedidosDoClienteExclusiva } from '../components/PedidosDoClienteExclusiva'
 import { EmptyState, ErrorState } from '../components/StateViews'
 import { getExclusivasClientes, getExclusivasResumo } from '../lib/exclusivas'
@@ -63,10 +64,12 @@ interface ExclusivasPainelProps {
   ehGestor: boolean
   carregandoGestor?: boolean
   nomeUsuario?: string | null
+  /** Mostra o botão de lançamento manual (pedido/cliente inserido à mão) na indústria escolhida. Só o desktop liga. */
+  permitirLancamentoManual?: boolean
 }
 
 /** Conteúdo da tela de Exclusivas, sem depender do login do site: o desktop usa direto na visão de gestor. */
-export function ExclusivasPainel({ idPessoa, ehGestor, carregandoGestor = false, nomeUsuario = null }: ExclusivasPainelProps) {
+export function ExclusivasPainel({ idPessoa, ehGestor, carregandoGestor = false, nomeUsuario = null, permitirLancamentoManual = false }: ExclusivasPainelProps) {
   const pronto = (!!idPessoa || ehGestor) && !carregandoGestor
   /** null = de todos (gestor). */
   const idPessoaFiltro = ehGestor ? null : idPessoa
@@ -80,6 +83,7 @@ export function ExclusivasPainel({ idPessoa, ehGestor, carregandoGestor = false,
   const [limite, setLimite] = useState(PAGE_SIZE)
   const [aberto, setAberto] = useState<string | null>(null)
   const [aba, setAba] = useState<'resultado' | 'carteira' | 'oportunidades' | 'pedidos'>('resultado')
+  const [lancando, setLancando] = useState(false)
 
   const resumo = useApiResource(
     (signal) => (pronto ? getExclusivasResumo(referencia, idPessoaFiltro, signal) : Promise.resolve([])),
@@ -150,7 +154,7 @@ export function ExclusivasPainel({ idPessoa, ehGestor, carregandoGestor = false,
           largura: 34,
           valor: (c) => (c.positivou ? 'Positivado' : c.positivadoPorOutro ? `Positivado por outro operador Exclusivo ${industriaEmTexto(c.industria)}` : 'Sem positivação'),
         },
-        { titulo: 'Canal da positivação', largura: 18, valor: (c) => (c.positivou ? (c.canalPositivacao === 'BEES' ? 'BEES' : 'Televendas') : '') },
+        { titulo: 'Canal da positivação', largura: 18, valor: (c) => (c.positivou ? (c.canalPositivacao === 'BEES' ? 'BEES' : c.canalPositivacao === 'MANUAL' ? 'Manual' : 'Televendas') : '') },
         { titulo: 'Venda BEES', tipo: 'moeda', largura: 14, valor: (c) => c.totalVendaBees ?? 0 },
       ],
     })
@@ -161,6 +165,13 @@ export function ExclusivasPainel({ idPessoa, ehGestor, carregandoGestor = false,
     setOperador(TODAS)
     setLimite(PAGE_SIZE)
     setAberto(null)
+    setLancando(false)
+  }
+
+  /** Depois de um lançamento manual: os cards e a lista mudam. */
+  function recarregarResultado() {
+    resumo.reload()
+    clientes.reload()
   }
 
   return (
@@ -236,6 +247,7 @@ export function ExclusivasPainel({ idPessoa, ehGestor, carregandoGestor = false,
                 setOperador(TODAS)
                 setLimite(PAGE_SIZE)
                 setAberto(null)
+                setLancando(false)
               }
             }}
             className={campo}
@@ -273,6 +285,19 @@ export function ExclusivasPainel({ idPessoa, ehGestor, carregandoGestor = false,
                 className={`${campo} w-full pl-8`}
               />
             </label>
+          )}
+          {permitirLancamentoManual && ehGestor && industria && (
+            <button
+              type="button"
+              onClick={() => setLancando((v) => !v)}
+              aria-pressed={lancando}
+              title="Inserir à mão um pedido e cliente para contar no resultado desta indústria"
+              className={`flex h-9 items-center gap-1.5 rounded-md border px-3 text-sm font-medium ${
+                lancando ? 'border-github-btn-green bg-github-bg-hover' : 'border-github-border bg-github-bg-card hover:bg-github-bg-hover'
+              }`}
+            >
+              <PenLine size={15} /> Lançamento manual
+            </button>
           )}
         </section>
       )}
@@ -321,6 +346,11 @@ export function ExclusivasPainel({ idPessoa, ehGestor, carregandoGestor = false,
                       </span>
                     </p>
                   )}
+                  {(r.positivadosManual ?? 0) + (r.totalVendaManual ?? 0) > 0 && (
+                    <p className="mt-1 text-[11px] text-[#6E7BD9]" title="Parte que veio de lançamentos manuais (já incluída nos totais)">
+                      {(r.positivadosManual ?? 0).toLocaleString('pt-BR')} manual · {formatCurrency(r.totalVendaManual ?? 0)}
+                    </p>
+                  )}
                   {/* a linha aparece sempre (cinza quando é 0) para os cards ficarem do mesmo tamanho */}
                   {(
                     <p
@@ -355,6 +385,16 @@ export function ExclusivasPainel({ idPessoa, ehGestor, carregandoGestor = false,
             )
           })}
         </ul>
+      )}
+
+      {pronto && permitirLancamentoManual && ehGestor && industria && lancando && (
+        <LancamentosManuaisExclusiva
+          referencia={referencia}
+          industria={industria}
+          titulo={nomeIndustria(industria)}
+          onFechar={() => setLancando(false)}
+          onAlterado={recarregarResultado}
+        />
       )}
 
       {pronto && ehGestor && !industria && resumo.data && resumo.data.length > 0 && (
@@ -456,11 +496,21 @@ export function ExclusivasPainel({ idPessoa, ehGestor, carregandoGestor = false,
                             {c.positivou && c.canalPositivacao && (
                               <span
                                 className={`ml-1 inline-block rounded px-1.5 text-[11px] font-medium leading-tight ${
-                                  c.canalPositivacao === 'BEES' ? 'bg-[#D9822B]/15 text-[#D9822B]' : 'bg-github-bg-hover text-github-text-muted'
+                                  c.canalPositivacao === 'BEES'
+                                    ? 'bg-[#D9822B]/15 text-[#D9822B]'
+                                    : c.canalPositivacao === 'MANUAL'
+                                      ? 'bg-[#6E7BD9]/15 text-[#6E7BD9]'
+                                      : 'bg-github-bg-hover text-github-text-muted'
                                 }`}
-                                title={c.canalPositivacao === 'BEES' ? 'Positivado por um pedido do BEES' : 'Positivado por um pré-pedido do televendas'}
+                                title={
+                                  c.canalPositivacao === 'BEES'
+                                    ? 'Positivado por um pedido do BEES'
+                                    : c.canalPositivacao === 'MANUAL'
+                                      ? 'Positivado por um lançamento manual'
+                                      : 'Positivado por um pré-pedido do televendas'
+                                }
                               >
-                                {c.canalPositivacao === 'BEES' ? 'BEES' : 'Televendas'}
+                                {c.canalPositivacao === 'BEES' ? 'BEES' : c.canalPositivacao === 'MANUAL' ? 'Manual' : 'Televendas'}
                               </span>
                             )}
                           </td>

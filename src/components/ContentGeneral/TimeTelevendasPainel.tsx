@@ -64,7 +64,7 @@ export function TimeTelevendasPainel({ dataFim, competencia }: TimeTelevendasPai
                     <ExclusivasCadastro competencia={competencia} />
                 ) : (
                     <div className="text-github-text">
-                        <ExclusivasPainel idPessoa={null} ehGestor />
+                        <ExclusivasPainel idPessoa={null} ehGestor permitirLancamentoManual />
                     </div>
                 )}
             </div>

@@ -65,6 +65,10 @@ export function PedidosDoClienteExclusiva({ referencia, idPessoaCliente, industr
                   <span className="inline-block whitespace-nowrap rounded bg-[#D9822B]/15 px-1.5 text-[11px] font-medium text-[#D9822B]" title="Pedido do BEES (sem pré-pedido)">
                     BEES
                   </span>
+                ) : p.canal === 'MANUAL' ? (
+                  <span className="inline-block whitespace-nowrap rounded bg-[#6E7BD9]/15 px-1.5 text-[11px] font-medium text-[#6E7BD9]" title="Lançamento manual">
+                    Manual
+                  </span>
                 ) : (
                   p.idPrePedido ?? '-'
                 )}
