@@ -44,9 +44,9 @@ function mensagemDoErro(e: unknown, padrao: string): string {
 }
 
 export function useInserirCampanhaDinamica() {
-  // padrão: último dia do mês anterior (campanhas fechadas)
+  // padrão: último dia do mês corrente (campanhas que fecham no mês atual)
   const [dataCompetencia, setDataCompetencia] = useState(() =>
-    dayjs().subtract(1, "month").endOf("month").format("YYYY-MM-DD")
+    dayjs().endOf("month").format("YYYY-MM-DD")
   );
   const [scripts, setScripts] = useState<ScriptCampanhaResumo[]>([]);
   const [carregandoLista, setCarregandoLista] = useState(false);
