@@ -1,7 +1,7 @@
 import { IconType } from 'react-icons'  // ← importa o tipo
 import { LogoApp } from './logoApp'
 import { ReactNode } from 'react'
-import {FiActivity, FiArchive, FiBarChart2, FiBook, FiCheckSquare, FiGrid, FiList, FiPlusSquare, FiSettings} from 'react-icons/fi'
+import {FiActivity, FiArchive, FiBarChart2, FiBook, FiCheckSquare, FiFileText, FiGrid, FiList, FiPlusSquare, FiSettings} from 'react-icons/fi'
 import { NavLink } from 'react-router-dom'
 import { ButtonSideBar } from './ButtonSideBar'
 import { ThemeToggle } from './ThemeToggle'
@@ -76,6 +76,13 @@ export function SideBar({options,className,isMenuDefault,children,switchCampaign
                                 >
                                     <FiCheckSquare className="w-[17px] h-[17px] shrink-0"/>
                                         Validação de campanhas
+                                </NavLink>
+                                <NavLink
+                                    className={({ isActive }) =>isActive ? styleButtonActive : styleButton}
+                                    to={"farma/conferencia-relatorio"}
+                                >
+                                    <FiFileText className="w-[17px] h-[17px] shrink-0"/>
+                                        Conferência com relatório
                                 </NavLink>
                             </div>
                             ) : (

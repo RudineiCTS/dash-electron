@@ -45,6 +45,10 @@ interface TabelaConferenciaProps {
   formatoPremio?: FormatoPremio;
   /** Nome do prêmio nos cabeçalhos (padrão "Prêmio"). */
   rotuloPremio?: string;
+  /** false esconde as colunas de prêmio (conferência só de valor). */
+  mostrarPremio?: boolean;
+  /** Como chamar o lado da planilha nos cabeçalhos (padrão "base"). */
+  rotuloBase?: string;
 }
 
 function Diferenca({
@@ -72,6 +76,8 @@ export function TabelaConferencia({
   onBaixar,
   formatoPremio = "moeda",
   rotuloPremio = "Prêmio",
+  mostrarPremio = true,
+  rotuloBase = "base",
 }: TabelaConferenciaProps) {
   const formatarPremio = formatadorDoPremio(formatoPremio);
   const [busca, setBusca] = useState("");
@@ -130,7 +136,7 @@ export function TabelaConferencia({
         </select>
         <label className="flex items-center gap-2 text-sm text-other-muted">
           <input type="checkbox" checked={mostrarZeradas} onChange={(e) => setMostrarZeradas(e.target.checked)} />
-          Mostrar zerados fora da base
+          Mostrar zerados fora {rotuloBase === "base" ? "da base" : `do ${rotuloBase}`}
         </label>
 
         <button
@@ -152,18 +158,22 @@ export function TabelaConferencia({
               <th className="px-3 py-3 text-left">ID</th>
               <th className="px-3 py-3 text-left">Nome</th>
               <th className="px-3 py-3 text-right">Valor sistema</th>
-              <th className="px-3 py-3 text-right">Valor base</th>
+              <th className="px-3 py-3 text-right">Valor {rotuloBase}</th>
               <th className="px-3 py-3 text-right">Dif.</th>
-              <th className="px-3 py-3 text-right">{rotuloPremio} sistema</th>
-              <th className="px-3 py-3 text-right">{rotuloPremio} base</th>
-              <th className="px-3 py-3 text-right">Dif.</th>
+              {mostrarPremio && (
+                <>
+                  <th className="px-3 py-3 text-right">{rotuloPremio} sistema</th>
+                  <th className="px-3 py-3 text-right">{rotuloPremio} {rotuloBase}</th>
+                  <th className="px-3 py-3 text-right">Dif.</th>
+                </>
+              )}
               <th className="px-4 py-3 text-left">Observação</th>
             </tr>
           </thead>
           <tbody>
             {filtradas.length === 0 ? (
               <tr>
-                <td colSpan={11} className="px-4 py-6 text-center text-other-muted">
+                <td colSpan={mostrarPremio ? 11 : 8} className="px-4 py-6 text-center text-other-muted">
                   Nada para mostrar com esses filtros.
                 </td>
               </tr>
@@ -183,11 +193,15 @@ export function TabelaConferencia({
                   <td className="px-3 py-2.5 text-right">
                     <Diferenca valor={r.difValor} tolerancia={tolerancia} />
                   </td>
-                  <td className="px-3 py-2.5 text-right">{formatarPremio(r.premioSistema)}</td>
-                  <td className="px-3 py-2.5 text-right">{formatarPremio(r.premioBase)}</td>
-                  <td className="px-3 py-2.5 text-right">
-                    <Diferenca valor={r.difPremio} tolerancia={tolerancia} formatar={formatarPremio} />
-                  </td>
+                  {mostrarPremio && (
+                    <>
+                      <td className="px-3 py-2.5 text-right">{formatarPremio(r.premioSistema)}</td>
+                      <td className="px-3 py-2.5 text-right">{formatarPremio(r.premioBase)}</td>
+                      <td className="px-3 py-2.5 text-right">
+                        <Diferenca valor={r.difPremio} tolerancia={tolerancia} formatar={formatarPremio} />
+                      </td>
+                    </>
+                  )}
                   <td className="px-4 py-2.5 text-xs text-other-muted">{r.observacao}</td>
                 </tr>
               ))

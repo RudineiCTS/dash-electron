@@ -1,4 +1,4 @@
-import { FiCheckSquare, FiList, FiPlusSquare } from "react-icons/fi";
+import { FiCheckSquare, FiFileText, FiList, FiPlusSquare } from "react-icons/fi";
 import { NavCard } from "../components/shared/CardNavigation";
 
 export function FarmaMenuHub() {
@@ -18,6 +18,7 @@ export function FarmaMenuHub() {
                     <NavCard to="/farma/inserir-campanha-dinamica" icon={FiPlusSquare} titulo="Inserir campanha dinâmica" categoria="Campanha Farma" descricao="Execute o script de apuração, confira o retorno e gere o INSERT do resultado" rodape="Acesse agora" />
                     <NavCard to="/farma/campanhas-mes" icon={FiList} titulo="Campanhas do mês" categoria="Campanha Farma" descricao="Veja as campanhas da competência e altere os dados direto na grid" rodape="Acesse agora" />
                     <NavCard to="/farma/validacao-campanhas" icon={FiCheckSquare} titulo="Validação de campanhas" categoria="Campanha Farma" descricao="Confira o resultado calculado de cada campanha e os pedidos que formaram o valor de cada vendedor" rodape="Acesse agora" />
+                    <NavCard to="/farma/conferencia-relatorio" icon={FiFileText} titulo="Conferência com relatório" categoria="Campanha Farma" descricao="Envie o relatório mensal, escolha a campanha e compare os valores de cada participante com o sistema" rodape="Acesse agora" />
                 </div>
             </div>
         </div>

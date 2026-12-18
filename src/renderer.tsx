@@ -48,6 +48,7 @@ import { FarmaMenuHub } from './pages/FarmaMenuHub'
 import { FarmaInserirCampanhaDinamica } from './pages/FarmaInserirCampanhaDinamica'
 import { FarmaCampanhasMes } from './pages/FarmaCampanhasMes'
 import { FarmaValidacaoCampanhas } from './pages/FarmaValidacaoCampanhas'
+import { FarmaConferenciaRelatorio } from './pages/FarmaConferenciaRelatorio'
 import { CampanhasDinamicas } from './pages/CampanhasDinamicas'
 
 function CampaignsFilterScope() {
@@ -81,6 +82,7 @@ createRoot(document.getElementById('app')!).render(
               <Route path="farma/inserir-campanha-dinamica" element={<FarmaInserirCampanhaDinamica />} />
               <Route path="farma/campanhas-mes" element={<FarmaCampanhasMes />} />
               <Route path="farma/validacao-campanhas" element={<FarmaValidacaoCampanhas />} />
+              <Route path="farma/conferencia-relatorio" element={<FarmaConferenciaRelatorio />} />
             </Route>
           </Routes>
         </HashRouter>
