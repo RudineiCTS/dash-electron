@@ -15,8 +15,9 @@ export function IconeCompass({ tamanho = 28, className }: { tamanho?: number; cl
     >
       <defs>
         <linearGradient id={id} x1="0" y1="0" x2="100" y2="100">
-          <stop offset="0%" stopColor="#3fb950" />
-          <stop offset="100%" stopColor="#1f8a3d" />
+          {/* cores em web/styles.css (logo-compass-*): verde no claro, --accent no escuro como no Electron */}
+          <stop offset="0%" className="logo-compass-stop-a" />
+          <stop offset="100%" className="logo-compass-stop-b" />
         </linearGradient>
       </defs>
       <circle
@@ -29,7 +30,7 @@ export function IconeCompass({ tamanho = 28, className }: { tamanho?: number; cl
         strokeDasharray="220 283"
         transform="rotate(-90 50 50)"
       />
-      <path d="M50 30 L64 55 L50 70 L36 55 Z" fill="#2ecb73" />
+      <path d="M50 30 L64 55 L50 70 L36 55 Z" className="logo-compass-ponta" />
     </svg>
   )
 }
@@ -44,7 +45,7 @@ export function LogoCompass({ claro = false, tamanho = 28, mostrarNome = true }:
       <IconeCompass tamanho={tamanho} className="shrink-0" />
       {mostrarNome && (
         <span className={`truncate text-sm font-extrabold tracking-tight ${claro ? 'text-white' : 'text-github-text'}`}>
-          Com<span className="text-[#3fb950]">pass</span>
+          Com<span className="logo-compass-pass">pass</span>
           <span className={`ml-1 font-semibold ${claro ? 'text-white/80' : 'text-github-text-muted'}`}>Comercial</span>
         </span>
       )}

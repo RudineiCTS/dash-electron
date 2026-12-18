@@ -37,7 +37,7 @@ export default function LoginPage() {
   return (
     <div className="flex min-h-dvh items-center justify-center bg-github-bg px-4 text-github-text">
       <div className="w-full max-w-sm">
-        <div className="mb-6 flex justify-center rounded-xl bg-[#32307B] py-6">
+        <div className="logo-compass-fundo mb-6 flex justify-center rounded-xl bg-[#32307B] py-6">
           <LogoCompass claro tamanho={34} />
         </div>
 

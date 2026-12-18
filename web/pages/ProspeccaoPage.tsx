@@ -33,6 +33,9 @@ function corDoTipo(tipo: string | null) {
   return 'bg-github-bg-hover text-github-text-muted'
 }
 
+/** Selo dos clientes incluídos à mão em tblClientesTelevendasProspeccao (coluna InseridoManual). */
+const COR_MANUAL = 'bg-[#185FA5]/15 text-[#185FA5]'
+
 /**
  * Prospecção por usuário logado (login): painel de clientes do mês.
  *  - Gestor: vê os clientes de todas as operadoras e pode filtrar por uma.
@@ -137,6 +140,7 @@ export default function ProspeccaoPage() {
         { titulo: 'Faturado', tipo: 'moeda', largura: 14, valor: (c) => c.totalFaturado },
         { titulo: 'Loja virtual', tipo: 'moeda', largura: 14, valor: (c) => c.faturamentoLojaVirtual },
         { titulo: 'Internet', tipo: 'moeda', largura: 14, valor: (c) => c.faturamentoInternet },
+        { titulo: 'Inserido manualmente', largura: 12, valor: (c) => (c.inseridoManual ? 'Sim' : 'Não') },
       ],
     })
   }
@@ -398,6 +402,14 @@ export default function ProspeccaoPage() {
                         <td className="py-2 pl-3">
                           <span className="font-medium">{c.nomeCliente ?? `Cliente ${c.idCliente}`}</span>
                           <span className="ml-1.5 text-xs text-github-text-muted">{c.idCliente}</span>
+                          {c.inseridoManual && (
+                            <span
+                              title="Cliente incluído manualmente no painel (não veio da apuração automática)"
+                              className={`ml-2 inline-block whitespace-nowrap rounded px-1.5 text-[10px] font-semibold uppercase tracking-wide ${COR_MANUAL}`}
+                            >
+                              Manual
+                            </span>
+                          )}
                         </td>
                         {ehGestor && <td className="px-2 py-2 text-github-text-muted">{c.nomeDigitador ?? '-'}</td>}
                         <td className="px-2 py-2 text-right">{c.sequenciaMeses ?? '-'}</td>
@@ -421,6 +433,13 @@ export default function ProspeccaoPage() {
                   </tbody>
                 </table>
               </section>
+
+              {todos.some((c) => c.inseridoManual) && (
+                <p className="flex items-center gap-2 text-xs text-github-text-muted">
+                  <span className={`inline-block rounded px-1.5 text-[10px] font-semibold uppercase tracking-wide ${COR_MANUAL}`}>Manual</span>
+                  Cliente incluído manualmente no painel, fora da apuração automática.
+                </p>
+              )}
 
               {visiveis.length > limite && (
                 <button

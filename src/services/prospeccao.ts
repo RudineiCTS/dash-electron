@@ -19,6 +19,8 @@ export interface ProspeccaoCliente {
   faturamentoLojaVirtual: number
   faturamentoInternet: number
   mesCompetencia: string
+  /** Incluído à mão em tblClientesTelevendasProspeccao (não veio da apuração automática). Opcional: API antiga não envia. */
+  inseridoManual?: boolean
 }
 
 /** Totais por operadora no mês (GET /api/prospeccao/resumo). */

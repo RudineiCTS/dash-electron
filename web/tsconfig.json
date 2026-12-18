@@ -5,6 +5,6 @@
     "rootDir": "..",
     "ignoreDeprecations": "6.0"
   },
-  "include": ["./**/*.ts", "./**/*.tsx"],
+  "include": ["./**/*.ts", "./**/*.tsx", "../src/electron.d.ts"],
   "exclude": ["node_modules"]
 }

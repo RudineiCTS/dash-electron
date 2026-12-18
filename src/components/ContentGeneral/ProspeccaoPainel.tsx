@@ -197,6 +197,7 @@ export function ProspeccaoPainel({ dataFim }: ProspeccaoPainelProps) {
         { titulo: "Faturado", tipo: "moeda", largura: 14, valor: (c) => c.totalFaturado },
         { titulo: "Loja virtual", tipo: "moeda", largura: 14, valor: (c) => c.faturamentoLojaVirtual },
         { titulo: "Internet", tipo: "moeda", largura: 14, valor: (c) => c.faturamentoInternet },
+        { titulo: "Inserido manualmente", largura: 12, valor: (c) => (c.inseridoManual ? "Sim" : "Não") },
       ],
     });
   }
@@ -488,6 +489,14 @@ export function ProspeccaoPainel({ dataFim }: ProspeccaoPainelProps) {
                         <td className="px-3 py-2.5">
                           <span className="font-semibold text-gray-800">{c.nomeCliente ?? `Cliente ${c.idCliente}`}</span>
                           <span className="ml-1.5 text-xs text-gray-400">{c.idCliente}</span>
+                          {c.inseridoManual && (
+                            <span
+                              title="Cliente incluído manualmente no painel (não veio da apuração automática)"
+                              className="ml-2 inline-block whitespace-nowrap rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-800"
+                            >
+                              Manual
+                            </span>
+                          )}
                         </td>
                         <td className="px-3 py-2.5 text-gray-600">{c.nomeDigitador ?? "-"}</td>
                         <td className="px-3 py-2.5 text-right text-gray-700">{c.sequenciaMeses ?? "-"}</td>
@@ -513,6 +522,15 @@ export function ProspeccaoPainel({ dataFim }: ProspeccaoPainelProps) {
                   </tbody>
                 </table>
               </div>
+
+              {todos.some((c) => c.inseridoManual) && (
+                <p className="flex items-center gap-2 text-xs text-gray-500">
+                  <span className="inline-block rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-800">
+                    Manual
+                  </span>
+                  Cliente incluído manualmente no painel, fora da apuração automática.
+                </p>
+              )}
 
               {visiveis.length > limite && (
                 <button

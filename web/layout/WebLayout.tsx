@@ -49,7 +49,8 @@ export function WebLayout() {
 
   return (
     <div className="min-h-dvh bg-github-bg text-github-text">
-      <header className="sticky top-0 z-10 bg-[#32307B] pt-[env(safe-area-inset-top)] text-white shadow-sm">
+      {/* app-titlebar: no tema escuro usa a mesma superfície da title bar do Electron (src/index.css) */}
+      <header className="app-titlebar sticky top-0 z-10 bg-[#32307B] pt-[env(safe-area-inset-top)] text-white shadow-sm">
         <div className="flex h-14 w-full items-center gap-2 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(0.5rem,env(safe-area-inset-right))] sm:px-6">
           <Link to={primeiraAba} className="flex shrink-0 items-center gap-2">
             <span className="sm:hidden">
