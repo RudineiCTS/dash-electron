@@ -1,4 +1,4 @@
-import { LogOut, Settings } from 'lucide-react'
+import { Eye, LogOut, Settings } from 'lucide-react'
 import { Link, Navigate, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useUsuario } from '../auth/UsuarioContext'
 import { LogoCompass } from '../components/LogoCompass'
@@ -37,7 +37,7 @@ function BotaoModoDemo() {
 }
 
 export function WebLayout() {
-  const { abasPermitidas, primeiraAba, sessao, exigeLogin, sair, administrador } = useUsuario()
+  const { abasPermitidas, primeiraAba, sessao, exigeLogin, sair, administrador, vendoComoPor, voltarDoVerComo } = useUsuario()
   const location = useLocation()
   /** Só as abas liberadas para o perfil de quem está logado. */
   const abas = ABAS.filter((a) => abasPermitidas.includes(a.to))
@@ -119,7 +119,27 @@ export function WebLayout() {
         </nav>
 
         <main className="min-w-0 flex-1 px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-3 sm:px-5 sm:pt-4">
-          <Outlet />
+          {sessao && vendoComoPor && (
+            <div
+              role="status"
+              className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-[#EF9F27] bg-[#EF9F27]/15 px-4 py-2.5 text-sm"
+            >
+              <Eye size={16} aria-hidden className="shrink-0" />
+              <span className="min-w-0 flex-1">
+                Vendo como <strong>{sessao.usuario.nome}</strong> ({sessao.usuario.login}): as telas e os dados são os
+                que essa pessoa enxerga.
+              </span>
+              <button
+                type="button"
+                onClick={voltarDoVerComo}
+                className="h-8 shrink-0 rounded-md bg-[#EF9F27] px-3 text-xs font-semibold text-black hover:opacity-90"
+              >
+                Voltar para {vendoComoPor}
+              </button>
+            </div>
+          )}
+          {/* a key troca junto com a sessão: no "ver como" e na volta, as telas recarregam os dados do novo usuário */}
+          <Outlet key={sessao?.token ?? 'sem-sessao'} />
         </main>
       </div>
     </div>

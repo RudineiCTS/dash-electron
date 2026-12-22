@@ -1,7 +1,16 @@
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { getAcesso, type Acesso } from '../lib/acesso'
 import { getDigitadora, type Digitadora } from '../lib/digitadoras'
-import { EVENTO_SESSAO_EXPIRADA, entrar as entrarNaApi, lerSessao, salvarSessao, type Sessao } from '../lib/sessao'
+import {
+  EVENTO_SESSAO_EXPIRADA,
+  entrar as entrarNaApi,
+  lerSessao,
+  lerSessaoAdmin,
+  salvarSessao,
+  salvarSessaoAdmin,
+  verComoNaApi,
+  type Sessao,
+} from '../lib/sessao'
 import { useApiResource } from '../lib/useApiResource'
 
 /**
@@ -60,6 +69,12 @@ interface UsuarioContextValue {
   /** Confere usuário e senha na API; lança erro com a mensagem a mostrar. */
   entrar: (login: string, senha: string) => Promise<void>
   sair: () => void
+  /** Nome do administrador quando a sessão atual é um "ver como"; null numa sessão normal. */
+  vendoComoPor: string | null
+  /** Administrador passa a ver o sistema como o usuário (telas e dados dele); lança erro com a mensagem a mostrar. */
+  verComo: (idUsuario: number) => Promise<void>
+  /** Sai do "ver como" e volta à sessão do administrador (ou ao login, se ela já expirou). */
+  voltarDoVerComo: () => void
 }
 
 const UsuarioContext = createContext<UsuarioContextValue | undefined>(undefined)
@@ -76,9 +91,14 @@ export function UsuarioProvider({ children }: { children: ReactNode }) {
   const [sessao, setSessao] = useState<Sessao | null>(() => lerSessao())
   const [simulado, setSimulado] = useState<number | null>(() => (PERMITIR_TROCA_USUARIO ? lerSalvo() : null))
 
-  // a API recusou o token: a sessão acabou
+  // a API recusou o token: a sessão acabou (no "ver como", volta para a sessão do administrador, se ainda vale)
   useEffect(() => {
-    const aoExpirar = () => setSessao(null)
+    const aoExpirar = () => {
+      const admin = lerSessaoAdmin()
+      salvarSessaoAdmin(null)
+      salvarSessao(admin)
+      setSessao(admin)
+    }
     window.addEventListener(EVENTO_SESSAO_EXPIRADA, aoExpirar)
     return () => window.removeEventListener(EVENTO_SESSAO_EXPIRADA, aoExpirar)
   }, [])
@@ -112,8 +132,31 @@ export function UsuarioProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const sair = useCallback(() => {
+    salvarSessaoAdmin(null)
     salvarSessao(null)
     setSessao(null)
+  }, [])
+
+  const verComo = useCallback(async (idUsuario: number) => {
+    const atual = lerSessao()
+    if (!atual?.usuario.administrador || atual.verComoPor) {
+      throw new Error('Só o administrador, no próprio usuário, pode ver o sistema como outra pessoa.')
+    }
+    try {
+      const nova = await verComoNaApi(idUsuario)
+      salvarSessaoAdmin(atual)
+      salvarSessao(nova)
+      setSessao(nova)
+    } catch (err) {
+      throw new Error(mensagemDeLogin(err))
+    }
+  }, [])
+
+  const voltarDoVerComo = useCallback(() => {
+    const admin = lerSessaoAdmin()
+    salvarSessaoAdmin(null)
+    salvarSessao(admin)
+    setSessao(admin)
   }, [])
 
   const value = useMemo<UsuarioContextValue>(
@@ -142,9 +185,25 @@ export function UsuarioProvider({ children }: { children: ReactNode }) {
         supervisao: !!sessao?.usuario.supervisao,
         entrar,
         sair,
+        vendoComoPor: sessao?.verComoPor ?? null,
+        verComo,
+        voltarDoVerComo,
       }
     },
-    [idPessoa, pessoa.data, pessoa.loading, pessoa.error, acesso.data, acesso.loading, entrarComo, sessao, entrar, sair],
+    [
+      idPessoa,
+      pessoa.data,
+      pessoa.loading,
+      pessoa.error,
+      acesso.data,
+      acesso.loading,
+      entrarComo,
+      sessao,
+      entrar,
+      sair,
+      verComo,
+      voltarDoVerComo,
+    ],
   )
 
   return <UsuarioContext.Provider value={value}>{children}</UsuarioContext.Provider>

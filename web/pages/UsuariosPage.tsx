@@ -1,5 +1,7 @@
 import { FormEvent, useMemo, useState } from 'react'
-import { Pencil, Plus, X } from 'lucide-react'
+import { Eye, Pencil, Plus, X } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
+import { useUsuario } from '../auth/UsuarioContext'
 import { DigitadoraCombobox } from '../components/DigitadoraCombobox'
 import { CardListSkeleton, EmptyState, ErrorState } from '../components/StateViews'
 import {
@@ -45,6 +47,23 @@ export default function UsuariosPage() {
   const [rascunho, setRascunho] = useState<Rascunho | null>(null)
   const [salvando, setSalvando] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
+  const { sessao, verComo } = useUsuario()
+  const navigate = useNavigate()
+  const [abrindoVerComo, setAbrindoVerComo] = useState<number | null>(null)
+  const [erroVerComo, setErroVerComo] = useState<string | null>(null)
+
+  /** Abre a sessão "ver como" e leva para a primeira tela da pessoa (a de Usuários não é dela). */
+  async function abrirVerComo(u: UsuarioAdmin) {
+    setErroVerComo(null)
+    setAbrindoVerComo(u.id)
+    try {
+      await verComo(u.id)
+      navigate('/', { replace: true })
+    } catch (err) {
+      setErroVerComo(err instanceof Error ? err.message : 'Não foi possível ver como esse usuário.')
+      setAbrindoVerComo(null)
+    }
+  }
 
   /** A tela de Usuários é só de administrador: não aparece para marcar. */
   const telasMarcaveis = useMemo<Tela[]>(() => (telas.data ?? []).filter((t) => t.caminho !== '/usuarios'), [telas.data])
@@ -266,6 +285,12 @@ export default function UsuariosPage() {
 
       {rascunho && rascunho.id === null && formulario}
 
+      {erroVerComo && (
+        <p role="alert" className="rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-800 dark:bg-red-950/40 dark:text-red-300">
+          {erroVerComo}
+        </p>
+      )}
+
       {usuarios.loading && <CardListSkeleton count={3} />}
       {usuarios.error && <ErrorState message={usuarios.error} onRetry={usuarios.reload} />}
       {usuarios.data && usuarios.data.length === 0 && <EmptyState message="Nenhum usuário cadastrado ainda." />}
@@ -303,14 +328,29 @@ export default function UsuariosPage() {
                         : 'Nenhuma tela liberada'}
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => editar(u)}
-                aria-label={`Editar ${u.nome}`}
-                className="flex h-9 items-center gap-1.5 rounded-md border border-github-border px-3 text-xs font-medium hover:bg-github-bg-hover"
-              >
-                <Pencil size={14} aria-hidden /> Editar
-              </button>
+              <div className="flex shrink-0 items-center gap-2">
+                {/* "ver como": só de outra pessoa ativa (a própria sessão já é a sua) */}
+                {u.ativo && u.loginAd !== sessao?.usuario.login && (
+                  <button
+                    type="button"
+                    onClick={() => abrirVerComo(u)}
+                    disabled={abrindoVerComo !== null}
+                    aria-label={`Ver o sistema como ${u.nome}`}
+                    title="Ver as telas e os dados que essa pessoa enxerga"
+                    className="flex h-9 items-center gap-1.5 rounded-md border border-github-border px-3 text-xs font-medium hover:bg-github-bg-hover disabled:opacity-60"
+                  >
+                    <Eye size={14} aria-hidden /> {abrindoVerComo === u.id ? 'Abrindo...' : 'Ver como'}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => editar(u)}
+                  aria-label={`Editar ${u.nome}`}
+                  className="flex h-9 items-center gap-1.5 rounded-md border border-github-border px-3 text-xs font-medium hover:bg-github-bg-hover"
+                >
+                  <Pencil size={14} aria-hidden /> Editar
+                </button>
+              </div>
             </li>
             ),
           )}
